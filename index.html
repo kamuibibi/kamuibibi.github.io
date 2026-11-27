@@ -203,87 +203,14 @@ background:var(--ink);color:var(--card);font-size:13px;font-weight:700;padding:1
 transition:opacity.2s ease, transform.2s ease;z-index:50;box-shadow:var(--shadow);
 }
 .toast.show{opacity:1;transform:translate(-50%,0)}
-/* ---------- ASIN helper ---------- */
-.urlbox{display:flex;gap:8px}
-.urlbox textarea{
-flex:1;min-width:0;background:var(--input-bg);border:1.5px solid var(--line-strong);border-radius:var(--radius-md);
-color:var(--ink);font:inherit;font-size:14px;font-weight:500;padding:11px 12px;outline:0;resize:vertical;min-height:52px;line-height:1.45;
-}
-.urlbox textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
-.urlbox textarea::placeholder{color:var(--muted)}
-.asin-result{margin-top:12px;border:1.5px solid var(--line);border-radius:var(--radius-md);padding:13px 14px;background:var(--card-2)}
-.asin-result[hidden]{display:none}
-.asin-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.asin-label{font-size:11.5px;font-weight:700;letter-spacing:.06em;color:var(--muted)}
-.asin-code{font-size:22px;font-weight:900;letter-spacing:.04em;font-variant-numeric:tabular-nums;line-height:1.1}
-.asin-links{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
-@media (max-width:520px){.asin-links{grid-template-columns:1fr}}
-.asin-links a{
-display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;font-weight:800;font-size:13.5px;
-padding:11px 10px;border-radius:10px;text-align:center;
-}
-.link-keepa{background:#131a22;color:#fff}
-.link-amazon{background:var(--accent-soft);color:var(--accent-ink);border:1.5px solid var(--accent)}
-.link-copy{background:var(--card);color:var(--ink-2);border:1.5px solid var(--line-strong);cursor:pointer;font:inherit}
-.asin-steps{margin:12px 0 0;padding:10px 12px;background:var(--accent-soft);border-radius:var(--radius-sm);font-size:12.5px;color:var(--ink-2);line-height:1.7}
-.asin-steps b{color:var(--ink)}
-.asin-error{margin-top:10px;font-size:13px;font-weight:700;color:var(--red);background:var(--red-soft);padding:9px 12px;border-radius:var(--radius-sm)}
-.asin-error[hidden]{display:none}
-.ship-now{margin-bottom:14px;background:var(--navy);color:#fff;border-radius:var(--radius-md);padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.ship-now .k{font-size:12.5px;font-weight:700;color:#aeb9c5}
-.ship-now .k b{display:block;color:#fff;font-size:14px;margin-top:1px}
-.ship-now .v{font-size:24px;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
-.ship-now .v small{font-size:13px;color:#aeb9c5;font-weight:700}
-details.ship-table{margin-top:14px;border:1px solid var(--line);border-radius:var(--radius-md);overflow:hidden}
-details.ship-table summary{cursor:pointer;font-weight:800;font-size:13.5px;padding:12px 14px;background:var(--card-2);list-style:none}
-details.ship-table summary::-webkit-details-marker{display:none}
-details.ship-table summary::after{content:"＋";float:right;color:var(--muted)}
-details.ship-table[open ] summary::after{content:"−"}
-.ship-table-inner{padding:4px 14px 12px}
-.ship-table table{width:100%;border-collapse:collapse;font-size:12.5px}
-.ship-table th{ text-align:left;color:var(--muted);font-weight:700;padding:8px 6px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
-.ship-table td{padding:7px 6px;border-bottom:1px solid var(--line);color:var(--ink-2);vertical-align:top}
-.ship-table td:last-child,.ship-table th:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:800;color:var(--ink)}
-.ship-table tr:last-child td{border-bottom:0}
-.ship-table .sub2{display:block;font-size:11px;color:var(--muted);font-weight:500}
 @media (prefers-reduced-motion: reduce){ *{transition:none!important}}
 </style>
 </head>
 <body>
 <main class="wrap">
 <div class="lead">
-<p><strong>Amazonリンクを貼ればASINが取れます。</strong>Keepaで価格を見て販売価格に入力 → 下の「送料・配送」で売るときの送料（FBA／自己発送）を選べば、利益まで一気に計算できます。</p>
+<p><strong>売値と仕入れを入れるだけ。</strong>販売手数料と送料を引いた利益と利益率は、入力欄の下の結果に出ます。</p>
 </div>
-
-<!-- 0. ASIN -->
-<section class="card" aria-label="AmazonリンクからASINを読み取る">
-<h2><span class="num">↗</span>Amazonリンク → ASIN</h2>
-<p class="hint">商品リンクを貼るだけ。価格はAmazon側で自動取得できないため、Keepaで確認して「1. 価格」に手入力する半自動方式です。</p>
-<div class="field">
-<label for="asinInput">Amazonの商品リンク <span class="sub">ASINだけでもOK</span></label>
-<div class="urlbox">
-<textarea id="asinInput" placeholder="例：https://www.amazon.co.jp/dp/B0XXXXXXXX  を貼り付け" autocomplete="off" spellcheck="false"></textarea>
-</div>
-</div>
-<div class="asin-error" id="asinError" hidden>ASINが見つかりませんでした。リンクに <b>/dp/</b> の後ろの10文字（例：B0〜）が含まれているか確認してください。短縮リンク（amzn.to）は開いてから通常リンクを貼ってください。</div>
-<div class="asin-result" id="asinResult" hidden>
-<div class="asin-row">
-<div>
-<div class="asin-label">読み取った ASIN</div>
-<div class="asin-code" id="asinCode">—</div>
-</div>
-<button type="button" class="btn btn-ghost" id="copyAsinBtn" style="flex:0 1 auto;min-width:110px;padding:10px 12px">ASINをコピー</button>
-</div>
-<div class="asin-links">
-<a href="#" id="keepaLink" target="_blank" rel="noopener" class="link-keepa">Keepaで価格を見る →</a>
-<a href="#" id="amazonLink" target="_blank" rel="noopener" class="link-amazon" style="background:var(--accent-soft)">Amazon商品ページを開く →</a>
-</div>
-<div class="asin-steps">
-<b>使い方：</b> ① Keepaで現在価格・推移を確認 &nbsp;→&nbsp; ② その価格を下の「販売価格」に入力 &nbsp;→&nbsp; ③ 「2. 送料・配送」でFBA／自己発送の目安を選ぶと利益が出ます。
-</div>
-</div>
-<p class="hint" style="margin:10px 0 0">※ このページからAmazon／Keepaへ自動で価格を取りには行きません。リンク先で見た価格を入れる方式なので、数字は常にあなたの確認済みのものになります。</p>
-</section>
 
 <!-- 1. PRICE -->
 <section class="card">
@@ -334,13 +261,8 @@ details.ship-table[open ] summary::after{content:"−"}
 
 <!-- 2. SHIPPING -->
 <section class="card">
-<h2><span class="num">2</span>送料・配送（売るとき）</h2>
-<p class="hint">Amazonで売るときの送料の目安です。FBAか自己発送かを切り替えて、サイズ／方法をタップするとその金額が計算に入ります。金額は書き換えもできます。</p>
-
-<div class="ship-now" aria-live="polite">
-<div class="k">今の計算に入っている配送コスト<b id="shipNowLabel">FBA配送代行手数料 ＋ 保管料など</b></div>
-<div class="v"><small>¥</small><span id="shipNowValue">0</span></div>
-</div>
+<h2><span class="num">2</span>送料・配送</h2>
+<p class="hint">FBAか、自分で発送かで切り替えてください。金額は目安で、そのまま書き換えられます。</p>
 
 <div class="seg" role="group" aria-label="配送方法">
 <button type="button" id="modeFba" aria-pressed="true">FBA<small>Amazonに発送を任せる</small></button>
@@ -402,42 +324,6 @@ details.ship-table[open ] summary::after{content:"−"}
 <label for="other">その他経費 <span class="sub">仕入れ送料を1点換算したものなど・任意</span></label>
 <div class="money"><span class="yen">¥</span><input id="other" type="number" inputmode="numeric" min="0" value="" placeholder="0"></div>
 </div>
-
-<details class="ship-table">
-<summary>FBA 配送代行手数料 早見表（1点あたり・目安）</summary>
-<div class="ship-table-inner">
-<table>
-<thead><tr><th>サイズ区分</th><th>目安サイズ</th><th>手数料</th></tr></thead>
-<tbody>
-<tr><td>小型・軽量<span class="sub2">カード・薄い小物向き</span></td><td>薄型・軽量</td><td>¥288</td></tr>
-<tr><td>標準サイズ 1</td><td>〜35×30×3.3cm</td><td>¥468</td></tr>
-<tr><td>標準サイズ 2</td><td>〜40×35×13cm</td><td>¥554</td></tr>
-<tr><td>標準サイズ 3</td><td>〜45×40×20cm</td><td>¥618</td></tr>
-<tr><td>大型 1</td><td>〜60×50×50cm</td><td>¥755</td></tr>
-<tr><td>大型 2</td><td>〜80×60×60cm</td><td>¥1,055</td></tr>
-</tbody>
-</table>
-<p style="margin:8px 2px 0;font-size:11.5px;color:var(--muted);line-height:1.6">＋ 保管料が別途かかります（サイズ×在庫日数で変動）。上のチップをタップすると手数料欄にそのまま入ります。正確な区分はセラーセントラルの料金シミュレーターで確認してください。</p>
-</div>
-</details>
-
-<details class="ship-table">
-<summary>自己発送 送料 早見表（目安）</summary>
-<div class="ship-table-inner">
-<table>
-<thead><tr><th>方法</th><th>向いているもの</th><th>送料</th></tr></thead>
-<tbody>
-<tr><td>クリックポスト<span class="sub2">追跡あり</span></td><td>厚さ3cm以内・小物</td><td>¥185</td></tr>
-<tr><td>ゆうパケット</td><td>厚さ3cm以内・軽いもの</td><td>¥230〜</td></tr>
-<tr><td>レターパックライト</td><td>A4・厚さ3cm・4kgまで</td><td>¥370</td></tr>
-<tr><td>ネコポス<span class="sub2">ヤマト</span></td><td>厚さ3cm以内・小物</td><td>¥385</td></tr>
-<tr><td>レターパックプラス</td><td>A4・厚さ3cm超も可・4kgまで</td><td>¥520</td></tr>
-<tr><td>宅急便 60サイズ<span class="sub2">3辺合計60cm・2kgまで</span></td><td>箱もの・セット品</td><td>¥750〜</td></tr>
-</tbody>
-</table>
-<p style="margin:8px 2px 0;font-size:11.5px;color:var(--muted);line-height:1.6">宅急便／ゆうパックは発送元・届け先・サイズで大きく変わります。全国一律で売る場合は、よく出る地域の実費（例：関東発なら ¥850〜1,000 目安）で販売価格に織り込むのが安全です。上のチップをタップすると送料欄に入ります。</p>
-</div>
-</details>
 </section>
 
 <!-- RESULT -->
@@ -507,58 +393,7 @@ details.ship-table[open ] summary::after{content:"−"}
 var $ = function(id){ return document.getElementById(id);};
 var priceEl=$('price'), costEl=$('cost'), catEl=$('category'), rateEl=$('feeRate');
 var fbaFeeEl=$('fbaFee'), storageEl=$('storage'), shipFeeEl=$('shipFee'), packingEl=$('packing'), otherEl=$('other');
-var asinInputEl=$('asinInput'), asinResultEl=$('asinResult'), asinErrorEl=$('asinError'), asinCodeEl=$('asinCode');
-var currentAsin = '';
 var mode = 'fba';
-
-function extractAsin(raw){
-if(!raw) return '';
-var s = String(raw).trim();
-// direct ASIN (10 chars, starts with B or digit)
-var direct = s.toUpperCase().match(/\b([A-Z0-9]{10})\b/);
- // Prefer patterns inside URL first
-var patterns = [
-/\/dp\/([A-Z0-9]{10})/i,
-/\/gp\/product\/([A-Z0-9]{10})/i,
-/\/gp\/aw\/d\/([A-Z0-9]{10})/i,
-/\/product\/([A-Z0-9]{10})/i,
-/\/ASIN\/([A-Z0-9]{10})/i,
-/[?&]asin=([A-Z0-9]{10})/i
-];
-for(var i=0;i<patterns.length;i++){
-var m = s.match(patterns[i]);
-if(m) return m[1].toUpperCase();
-}
-// bare ASIN typed alone
-if(/^[A-Z0-9]{10}$/i.test(s)) return s.toUpperCase();
-// fallback: if the whole input is short and contains a 10-char token starting with B
-if(s.length <= 30 && direct) return direct[1].toUpperCase();
-return '';
-}
-function updateAsin(){
-var raw = asinInputEl.value;
-if(!raw.trim()){
-currentAsin=''; asinResultEl.hidden=true; asinErrorEl.hidden=true; return;
-}
-var asin = extractAsin(raw);
-if(asin){
-currentAsin=asin;
-asinCodeEl.textContent=asin;
-$('keepaLink').href='https://keepa.com/#!product/5-'+asin;
-$('amazonLink').href='https://www.amazon.co.jp/dp/'+asin;
-asinResultEl.hidden=false; asinErrorEl.hidden=true;
-} else {
-currentAsin=''; asinResultEl.hidden=true; asinErrorEl.hidden=false;
-}
-}
-asinInputEl.addEventListener('input', updateAsin);
-asinInputEl.addEventListener('paste', function(){ setTimeout(updateAsin,0); });
-$('copyAsinBtn').addEventListener('click', function(){
-if(!currentAsin) return;
-function done(){ var t=$('toast'); t.textContent='ASINをコピーしました'; t.classList.add('show'); setTimeout(function(){ t.classList.remove('show'); t.textContent='コピーしました'; },1800); }
-if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(currentAsin).then(done, done); }
-else { var ta=document.createElement('textarea'); ta.value=currentAsin; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); }catch(e){} document.body.removeChild(ta); done(); }
-});
 
 function num(el){
 var v = parseFloat(el.value);
@@ -595,14 +430,6 @@ var totalCost = cost + fee + delivery + other;
 var profit = price - totalCost;
 
 setProfit(profit);
-// shipping summary strip
-var shipNowVal = $('shipNowValue'), shipNowLabel = $('shipNowLabel');
-if(shipNowVal){
-shipNowVal.textContent = Math.round(delivery + other).toLocaleString('ja-JP');
-shipNowLabel.textContent = mode==='fba'
-? ('FBA配送代行手数料' + (extra>0 ? ' ＋ 保管料など' : '') + (other>0 ? ' ＋ その他経費' : ''))
-: ('自己発送 送料' + (extra>0 ? ' ＋ 梱包資材費' : '') + (other>0 ? ' ＋ その他経費' : ''));
-}
 $('feePreview').textContent = yen(fee) + '（' + rate + '%）';
 $('bdPrice').textContent = yen(price);
 $('bdFee').textContent = '− ' + yen(fee);
@@ -727,8 +554,7 @@ var r = calc();
 var modeLabel = mode === 'fba'? 'FBA': '自己発送';
 var margin = r.price > 0? (r.profit / r.price * 100).toFixed(1) + '%': '—';
 var text = [
-currentAsin ? ('ASIN：' + currentAsin) : '',
-currentAsin ? ('Keepa：https://keepa.com/#!product/5-' + currentAsin) : '',
+'',
 '販売価格：' + yen(r.price),
 '仕入れ価格：' + yen(r.cost),
 'カテゴリ手数料（' + r.rate + '%）：−' + yen(r.fee),
@@ -752,7 +578,6 @@ document.body.removeChild(ta); done();
 
 // reset every field to blank, and reset category / mode / chips
 function resetFields(){
-if(asinInputEl){ asinInputEl.value=''; currentAsin=''; asinResultEl.hidden=true; asinErrorEl.hidden=true; }
 priceEl.value=''; costEl.value=''; rateEl.value='';
 fbaFeeEl.value=''; storageEl.value='';
 shipFeeEl.value=''; packingEl.value=''; otherEl.value='';
