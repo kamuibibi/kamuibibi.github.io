@@ -182,6 +182,7 @@ border-radius:12px;padding:13px 14px;
 }
 .btn-primary{background:var(--ink);color:var(--card)}
 .btn-ghost{background:transparent;color:var(--ink-2);border:1.5px solid var(--line-strong);flex:0 1 auto}
+.btn-clear{background:var(--red-soft);color:var(--red);border:1.5px solid var(--red);flex:0 1 auto}
 .btn:active{transform:translateY(1px)}
 .breakeven{
 display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;
@@ -218,11 +219,11 @@ transition:opacity.2s ease, transform.2s ease;z-index:50;box-shadow:var(--shadow
 <div class="grid2">
 <div class="field">
 <label for="price">販売価格 <span class="sub">税込</span></label>
-<div class="money"><span class="yen">¥</span><input id="price" type="number" inputmode="numeric" min="0" placeholder="例：4,980" value="4980"></div>
+<div class="money"><span class="yen">¥</span><input id="price" type="number" inputmode="numeric" min="0" placeholder="例：4,980" value=""></div>
 </div>
 <div class="field">
 <label for="cost">仕入れ価格 <span class="sub">1点あたり</span></label>
-<div class="money"><span class="yen">¥</span><input id="cost" type="number" inputmode="numeric" min="0" placeholder="例：2,200" value="2200"></div>
+<div class="money"><span class="yen">¥</span><input id="cost" type="number" inputmode="numeric" min="0" placeholder="例：2,200" value=""></div>
 </div>
 </div>
 
@@ -252,10 +253,10 @@ transition:opacity.2s ease, transform.2s ease;z-index:50;box-shadow:var(--shadow
 </div>
 <div class="field">
 <label for="feeRate">販売手数料率 <span class="sub">カテゴリで自動入力・変更OK</span></label>
-<div class="money"><input id="feeRate" type="number" inputmode="decimal" min="0" max="60" step="0.1" value="10" style="padding-left:12px"><span class="suffix">%</span></div>
+<div class="money"><input id="feeRate" type="number" inputmode="decimal" min="0" max="60" step="0.1" value="" placeholder="10" style="padding-left:12px"><span class="suffix">%</span></div>
 </div>
 </div>
-<div class="fee-preview"><span>販売手数料の目安</span><b id="feePreview">¥498</b></div>
+<div class="fee-preview"><span>販売手数料の目安</span><b id="feePreview">¥0</b></div>
 </section>
 
 <!-- 2. SHIPPING -->
@@ -275,7 +276,7 @@ transition:opacity.2s ease, transform.2s ease;z-index:50;box-shadow:var(--shadow
 </div>
 <div class="chips" id="fbaChips">
 <button type="button" class="chip" data-fee="288" aria-pressed="false">小型・軽量<span>カード・薄い小物 / ¥288</span></button>
-<button type="button" class="chip" data-fee="468" aria-pressed="true">標準サイズ 1<span>〜35×30×3.3cm / ¥468</span></button>
+<button type="button" class="chip" data-fee="468" aria-pressed="false">標準サイズ 1<span>〜35×30×3.3cm / ¥468</span></button>
 <button type="button" class="chip" data-fee="554" aria-pressed="false">標準サイズ 2<span>〜40×35×13cm / ¥554</span></button>
 <button type="button" class="chip" data-fee="618" aria-pressed="false">標準サイズ 3<span>〜45×40×20cm / ¥618</span></button>
 <button type="button" class="chip" data-fee="755" aria-pressed="false">大型 1<span>〜60×50×50cm / ¥755</span></button>
@@ -284,11 +285,11 @@ transition:opacity.2s ease, transform.2s ease;z-index:50;box-shadow:var(--shadow
 <div class="grid2">
 <div class="field">
 <label for="fbaFee">FBA配送代行手数料</label>
-<div class="money"><span class="yen">¥</span><input id="fbaFee" type="number" inputmode="numeric" min="0" value="468"></div>
+<div class="money"><span class="yen">¥</span><input id="fbaFee" type="number" inputmode="numeric" min="0" value="" placeholder="例：468"></div>
 </div>
 <div class="field">
 <label for="storage">保管料など <span class="sub">1点あたり換算・任意</span></label>
-<div class="money"><span class="yen">¥</span><input id="storage" type="number" inputmode="numeric" min="0" value="0" placeholder="0"></div>
+<div class="money"><span class="yen">¥</span><input id="storage" type="number" inputmode="numeric" min="0" value="" placeholder="0"></div>
 </div>
 </div>
 </div>
@@ -302,18 +303,18 @@ transition:opacity.2s ease, transform.2s ease;z-index:50;box-shadow:var(--shadow
 <button type="button" class="chip" data-fee="185" aria-pressed="false">クリックポスト<span>¥185</span></button>
 <button type="button" class="chip" data-fee="230" aria-pressed="false">ゆうパケット<span>¥230</span></button>
 <button type="button" class="chip" data-fee="370" aria-pressed="false">レターパックライト<span>¥370</span></button>
-<button type="button" class="chip" data-fee="385" aria-pressed="true">ネコポス<span>¥385</span></button>
+<button type="button" class="chip" data-fee="385" aria-pressed="false">ネコポス<span>¥385</span></button>
 <button type="button" class="chip" data-fee="520" aria-pressed="false">レターパックプラス<span>¥520</span></button>
 <button type="button" class="chip" data-fee="750" aria-pressed="false">宅急便 60サイズ<span>¥750</span></button>
 </div>
 <div class="grid2">
 <div class="field">
 <label for="shipFee">送料</label>
-<div class="money"><span class="yen">¥</span><input id="shipFee" type="number" inputmode="numeric" min="0" value="385"></div>
+<div class="money"><span class="yen">¥</span><input id="shipFee" type="number" inputmode="numeric" min="0" value="" placeholder="例：385"></div>
 </div>
 <div class="field">
 <label for="packing">梱包資材費</label>
-<div class="money"><span class="yen">¥</span><input id="packing" type="number" inputmode="numeric" min="0" value="50" placeholder="0"></div>
+<div class="money"><span class="yen">¥</span><input id="packing" type="number" inputmode="numeric" min="0" value="" placeholder="0"></div>
 </div>
 </div>
 </div>
@@ -321,7 +322,7 @@ transition:opacity.2s ease, transform.2s ease;z-index:50;box-shadow:var(--shadow
 <div style="height:14px"></div>
 <div class="field">
 <label for="other">その他経費 <span class="sub">仕入れ送料を1点換算したものなど・任意</span></label>
-<div class="money"><span class="yen">¥</span><input id="other" type="number" inputmode="numeric" min="0" value="0" placeholder="0"></div>
+<div class="money"><span class="yen">¥</span><input id="other" type="number" inputmode="numeric" min="0" value="" placeholder="0"></div>
 </div>
 </section>
 
@@ -374,7 +375,7 @@ transition:opacity.2s ease, transform.2s ease;z-index:50;box-shadow:var(--shadow
 <div class="verdict" id="verdict"></div>
 <div class="actions">
 <button type="button" class="btn btn-primary" id="copyBtn">結果をコピーする</button>
-<button type="button" class="btn btn-ghost" id="resetBtn">リセット</button>
+<button type="button" class="btn btn-clear" id="clearBtn">オールクリア</button>
 </div>
 </section>
 
@@ -575,14 +576,33 @@ document.body.removeChild(ta); done();
 }
 });
 
-// reset
-$('resetBtn').addEventListener('click', function(){
-priceEl.value=''; costEl.value=''; otherEl.value=0; storageEl.value=0;
-priceEl.focus();
+// reset every field to blank, and reset category / mode / chips
+function resetFields(){
+priceEl.value=''; costEl.value=''; rateEl.value='';
+fbaFeeEl.value=''; storageEl.value='';
+shipFeeEl.value=''; packingEl.value=''; otherEl.value='';
+catEl.selectedIndex = 0;
+document.querySelectorAll('.chip').forEach(function(c){ c.setAttribute('aria-pressed','false'); });
+mode = 'fba';
+$('modeFba').setAttribute('aria-pressed','true');
+$('modeSelf').setAttribute('aria-pressed','false');
+$('panelFba').hidden = false;
+$('panelSelf').hidden = true;
 calc();
+}
+
+// all clear button
+$('clearBtn').addEventListener('click', function(){
+resetFields();
+var t = $('toast'); t.textContent = 'すべてクリアしました'; t.classList.add('show');
+setTimeout(function(){ t.classList.remove('show'); t.textContent = 'コピーしました'; }, 1800);
+priceEl.focus();
 });
 
-calc();
+// always open blank: stop the browser restoring the previous session's inputs
+document.querySelectorAll('input').forEach(function(el){ el.setAttribute('autocomplete','off'); });
+resetFields();
+window.addEventListener('pageshow', function(e){ if(e.persisted) resetFields(); });
 })();
 </script>
 </body>
