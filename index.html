@@ -209,16 +209,16 @@ transition:opacity.2s ease, transform.2s ease;z-index:50;box-shadow:var(--shadow
 <body>
 <main class="wrap">
 <div class="lead">
-<p><strong>売値と仕入れを入れるだけ。</strong>販売手数料と送料を引いた利益と利益率は、入力欄の下の結果に出ます。</p>
+<p><strong>売値と仕入れ、個数を入れるだけ。</strong>販売手数料と送料を引いた利益と利益率は、入力欄の下の結果に出ます。結果は販売個数分の合計です。</p>
 </div>
 
 <!-- 1. PRICE -->
 <section class="card">
 <h2><span class="num">1</span>価格</h2>
-<p class="hint">Amazonでの販売価格と、仕入れた金額を入れてください。</p>
+<p class="hint">Amazonでの販売価格と、仕入れた金額を入れてください。価格はどちらも1点あたりです。</p>
 <div class="grid2">
 <div class="field">
-<label for="price">販売価格 <span class="sub">税込</span></label>
+<label for="price">販売価格 <span class="sub">税込・1点あたり</span></label>
 <div class="money"><span class="yen">¥</span><input id="price" type="number" inputmode="numeric" min="0" placeholder="例：4,980" value=""></div>
 </div>
 <div class="field">
@@ -226,6 +226,19 @@ transition:opacity.2s ease, transform.2s ease;z-index:50;box-shadow:var(--shadow
 <div class="money"><span class="yen">¥</span><input id="cost" type="number" inputmode="numeric" min="0" placeholder="例：2,200" value=""></div>
 </div>
 </div>
+
+<div style="height:12px"></div>
+<div class="grid2">
+<div class="field">
+<label for="buyQty">仕入れ個数</label>
+<div class="money"><input id="buyQty" type="number" inputmode="numeric" min="0" step="1" value="1" placeholder="1" style="padding-left:12px"><span class="suffix">個</span></div>
+</div>
+<div class="field">
+<label for="sellQty">販売個数 <span class="sub">売る予定の数</span></label>
+<div class="money"><input id="sellQty" type="number" inputmode="numeric" min="0" step="1" value="1" placeholder="1" style="padding-left:12px"><span class="suffix">個</span></div>
+</div>
+</div>
+<div class="fee-preview"><span>合計（仕入れ総額 ／ 売上合計）</span><b id="qtyPreview">¥0 ／ ¥0</b></div>
 
 <div style="height:14px"></div>
 <div class="grid2">
@@ -284,7 +297,7 @@ transition:opacity.2s ease, transform.2s ease;z-index:50;box-shadow:var(--shadow
 </div>
 <div class="grid2">
 <div class="field">
-<label for="fbaFee">FBA配送代行手数料</label>
+<label for="fbaFee">FBA配送代行手数料 <span class="sub">1点あたり</span></label>
 <div class="money"><span class="yen">¥</span><input id="fbaFee" type="number" inputmode="numeric" min="0" value="" placeholder="例：468"></div>
 </div>
 <div class="field">
@@ -309,7 +322,7 @@ transition:opacity.2s ease, transform.2s ease;z-index:50;box-shadow:var(--shadow
 </div>
 <div class="grid2">
 <div class="field">
-<label for="shipFee">送料</label>
+<label for="shipFee">送料 <span class="sub">1点あたり</span></label>
 <div class="money"><span class="yen">¥</span><input id="shipFee" type="number" inputmode="numeric" min="0" value="" placeholder="例：385"></div>
 </div>
 <div class="field">
@@ -331,12 +344,14 @@ transition:opacity.2s ease, transform.2s ease;z-index:50;box-shadow:var(--shadow
 <h2 class="result-title">計算結果</h2>
 <div class="result-top">
 <div>
-<p class="result-label">利益（手取り）</p>
+<p class="result-label">利益（販売個数分の合計）</p>
 <div class="profit is-gain" id="profit"><small>¥</small>0</div>
+<div id="unitProfit" style="font-size:12.5px;color:#aeb9c5;margin-top:7px;font-weight:500">1点あたり ¥0</div>
 </div>
 <div class="badges">
 <span class="badge" id="marginBadge">利益率 <b>—</b></span>
 <span class="badge" id="roiBadge">ROI <b>—</b></span>
+<span class="badge" id="stockBadge">残り在庫 <b>0個</b></span>
 </div>
 </div>
 
@@ -356,11 +371,13 @@ transition:opacity.2s ease, transform.2s ease;z-index:50;box-shadow:var(--shadow
 </div>
 
 <div class="breakdown">
-<div class="row"><span>販売価格</span><b id="bdPrice">¥0</b></div>
-<div class="row"><span>− 販売手数料</span><b id="bdFee">¥0</b></div>
+<div class="row"><span id="bdPriceLabel">販売価格（合計）</span><b id="bdPrice">¥0</b></div>
+<div class="row"><span id="bdFeeLabel">− 販売手数料（合計）</span><b id="bdFee">¥0</b></div>
 <div class="row"><span id="bdShipLabel">− 配送（FBA）</span><b id="bdShip">¥0</b></div>
-<div class="row"><span id="bdCostLabel">− 仕入れ価格</span><b id="bdCost">¥0</b></div>
-<div class="row total"><span>合計コスト</span><b id="bdTotal">¥0</b></div>
+<div class="row"><span id="bdCostLabel">− 仕入れ価格（販売分）</span><b id="bdCost">¥0</b></div>
+<div class="row total"><span>合計コスト（販売分）</span><b id="bdTotal">¥0</b></div>
+<div class="row"><span>仕入れ総額（全個数分）</span><b id="bdBuyTotal">¥0</b></div>
+<div class="row"><span>残り在庫の仕入れ額</span><b id="bdStockValue">¥0</b></div>
 </div>
 </section>
 
@@ -369,7 +386,7 @@ transition:opacity.2s ease, transform.2s ease;z-index:50;box-shadow:var(--shadow
 <h2><span class="num">3</span>損益分岐点</h2>
 <p class="hint">赤字にならない最低ラインの販売価格です。</p>
 <div class="breakeven">
-<div class="k">これ以上で売れば黒字<small>販売手数料率と今の配送コストで計算しています</small></div>
+<div class="k">これ以上で売れば黒字（1点あたり）<small>販売手数料率と今の配送コストで計算しています。個数が増えても1点あたりのラインは変わりません</small></div>
 <div class="v" id="breakeven">¥—</div>
 </div>
 <div class="verdict" id="verdict"></div>
@@ -392,11 +409,18 @@ transition:opacity.2s ease, transform.2s ease;z-index:50;box-shadow:var(--shadow
 (function(){
 var $ = function(id){ return document.getElementById(id);};
 var priceEl=$('price'), costEl=$('cost'), catEl=$('category'), rateEl=$('feeRate');
+var buyQtyEl=$('buyQty'), sellQtyEl=$('sellQty');
 var fbaFeeEl=$('fbaFee'), storageEl=$('storage'), shipFeeEl=$('shipFee'), packingEl=$('packing'), otherEl=$('other');
 var mode = 'fba';
 
 function num(el){
 var v = parseFloat(el.value);
+return isNaN(v) || v < 0? 0: v;
+}
+function qty(el){
+// blank counts as 1 so the calculator keeps working while typing
+if(el.value === '' || el.value === null) return 1;
+var v = parseInt(el.value, 10);
 return isNaN(v) || v < 0? 0: v;
 }
 function yen(n){
@@ -414,6 +438,9 @@ function calc(){
 var price = num(priceEl);
 var cost = num(costEl);
 var rate = num(rateEl);
+var buyQty = qty(buyQtyEl);
+var sellQty = qty(sellQtyEl);
+// per-unit figures
 var fee = Math.round(price * rate / 100);
 var other = num(otherEl);
 var delivery, deliveryLabel, extra;
@@ -426,32 +453,50 @@ extra = num(packingEl);
 delivery = num(shipFeeEl) + extra;
 deliveryLabel = '− 配送（送料＋梱包）';
 }
-var totalCost = cost + fee + delivery + other;
-var profit = price - totalCost;
+var unitCost = cost + fee + delivery + other;
+var unitProfit = price - unitCost;
+// totals for the units being sold
+var revenue = price * sellQty;
+var feeTotal = fee * sellQty;
+var deliveryTotal = delivery * sellQty;
+var otherTotal = other * sellQty;
+var soldCostTotal = cost * sellQty;
+var totalCost = unitCost * sellQty;
+var profit = unitProfit * sellQty;
+// purchase totals / remaining stock
+var buyTotal = cost * buyQty;
+var remaining = Math.max(0, buyQty - sellQty);
+var stockValue = cost * remaining;
 
 setProfit(profit);
-$('feePreview').textContent = yen(fee) + '（' + rate + '%）';
-$('bdPrice').textContent = yen(price);
-$('bdFee').textContent = '− ' + yen(fee);
-$('bdShipLabel').textContent = deliveryLabel;
-$('bdShip').textContent = '− ' + yen(delivery + (mode==='fba'? 0: 0));
-// breakdown: show other separately via total only; keep rows clear
-$('bdCost').textContent = '− ' + yen(cost + other);
-$('bdCostLabel').textContent = other > 0 ? '− 仕入れ価格＋その他経費' : '− 仕入れ価格';
+$('unitProfit').textContent = '1点あたり ' + yen(unitProfit) + ' × ' + sellQty + '個';
+$('qtyPreview').textContent = yen(buyTotal) + ' ／ ' + yen(revenue);
+$('feePreview').textContent = yen(fee) + '（1点あたり・' + rate + '%）';
+$('bdPriceLabel').textContent = '販売価格（' + yen(price) + ' × ' + sellQty + '個）';
+$('bdPrice').textContent = yen(revenue);
+$('bdFeeLabel').textContent = '− 販売手数料（' + yen(fee) + ' × ' + sellQty + '個）';
+$('bdFee').textContent = '− ' + yen(feeTotal);
+$('bdShipLabel').textContent = deliveryLabel.replace('）', other > 0 ? '＋その他経費）' : '）') + '・合計';
+$('bdShip').textContent = '− ' + yen(deliveryTotal + otherTotal);
+$('bdCost').textContent = '− ' + yen(soldCostTotal);
+$('bdCostLabel').textContent = '− 仕入れ価格（販売分 ' + sellQty + '個）';
 $('bdTotal').textContent = yen(totalCost);
+$('bdBuyTotal').textContent = yen(buyTotal) + '（' + buyQty + '個）';
+$('bdStockValue').textContent = yen(stockValue) + '（' + remaining + '個分）';
+$('stockBadge').innerHTML = '残り在庫 <b>' + remaining + '個</b>';
 
 // badges
 var marginBadge = $('marginBadge'), roiBadge = $('roiBadge');
-if(price > 0){
-var margin = profit / price * 100;
+if(revenue > 0){
+var margin = profit / revenue * 100;
 marginBadge.innerHTML = '利益率 <b>' + margin.toFixed(1) + '%</b>';
 marginBadge.classList.toggle('warn', margin < 0);
 } else {
 marginBadge.innerHTML = '利益率 <b>—</b>';
 marginBadge.classList.remove('warn');
 }
-if(cost > 0){
-var roi = profit / cost * 100;
+if(buyTotal > 0){
+var roi = profit / buyTotal * 100;
 roiBadge.innerHTML = 'ROI <b>' + roi.toFixed(1) + '%</b>';
 roiBadge.classList.toggle('warn', roi < 0);
 } else {
@@ -459,13 +504,13 @@ roiBadge.innerHTML = 'ROI <b>—</b>';
 roiBadge.classList.remove('warn');
 }
 
-// bar
-if(price > 0){
+// bar (shares of the total sales amount)
+if(revenue > 0){
 var shipEtc = delivery + other;
-var pCost = Math.max(0, cost / price * 100);
-var pFee = Math.max(0, fee / price * 100);
-var pShip = Math.max(0, shipEtc / price * 100);
-var pProfit = Math.max(0, profit / price * 100);
+var pCost = Math.max(0, soldCostTotal / revenue * 100);
+var pFee = Math.max(0, feeTotal / revenue * 100);
+var pShip = Math.max(0, shipEtc * sellQty / revenue * 100);
+var pProfit = Math.max(0, profit / revenue * 100);
 // if loss, profit bar is 0 and others may exceed 100 — scale to total
 var sum = pCost + pFee + pShip + pProfit;
 var scale = sum > 100? 100 / sum: 1;
@@ -478,7 +523,7 @@ $('barCost').style.width = '0%'; $('barFee').style.width = '0%';
 $('barShip').style.width = '0%'; $('barProfit').style.width = '0%';
 }
 
-// breakeven: price where profit = 0 → P*(1-rate) = cost+delivery+other
+// breakeven (per unit): price where profit = 0 → P*(1-rate) = cost+delivery+other
 var fixed = cost + delivery + other;
 var beEl = $('breakeven');
 var verdict = $('verdict');
@@ -487,18 +532,18 @@ beEl.textContent = '¥—';
 verdict.className = 'verdict'; verdict.textContent = '';
 } else {
 var be = Math.ceil(fixed / (1 - rate / 100));
-beEl.textContent = yen(be);
-if(price > 0 && profit >= 0){
+beEl.textContent = yen(be) + '／点';
+if(price > 0 && unitProfit >= 0){
 verdict.className = 'verdict show good';
-verdict.textContent = '黒字です。損益分岐点より ' + yen(price - be) + ' 高く売れています。';
+verdict.textContent = '黒字です。1点あたり損益分岐点より ' + yen(price - be) + ' 高く売れていて、' + sellQty + '個で合計 ' + yen(profit) + ' の利益です。';
 } else if(price > 0){
 verdict.className = 'verdict show bad';
-verdict.textContent = '赤字です。あと ' + yen(be - price) + ' 値上げするか、仕入れ・送料を下げると黒字になります。';
+verdict.textContent = '赤字です。1点あたりあと ' + yen(be - price) + ' 値上げするか、仕入れ・送料を下げると黒字になります。';
 } else {
 verdict.className = 'verdict'; verdict.textContent = '';
 }
 }
-return { price:price, cost:cost, rate:rate, fee:fee, delivery:delivery, other:other, totalCost:totalCost, profit:profit};
+return { price:price, cost:cost, rate:rate, fee:fee, delivery:delivery, other:other, totalCost:totalCost, profit:profit, buyQty:buyQty, sellQty:sellQty, revenue:revenue, feeTotal:feeTotal, deliveryTotal:deliveryTotal, otherTotal:otherTotal, buyTotal:buyTotal, remaining:remaining, unitProfit:unitProfit};
 }
 
 // category → rate
@@ -507,7 +552,7 @@ rateEl.value = catEl.value;
 calc();
 });
 // any input → calc
-[priceEl, costEl, rateEl, fbaFeeEl, storageEl, shipFeeEl, packingEl, otherEl].forEach(function(el){
+[priceEl, costEl, rateEl, buyQtyEl, sellQtyEl, fbaFeeEl, storageEl, shipFeeEl, packingEl, otherEl].forEach(function(el){
 el.addEventListener('input', calc);
 });
 
@@ -552,15 +597,18 @@ wireChips('shipChips', shipFeeEl);
 $('copyBtn').addEventListener('click', function(){
 var r = calc();
 var modeLabel = mode === 'fba'? 'FBA': '自己発送';
-var margin = r.price > 0? (r.profit / r.price * 100).toFixed(1) + '%': '—';
+var margin = r.revenue > 0? (r.profit / r.revenue * 100).toFixed(1) + '%': '—';
 var text = [
 '',
-'販売価格：' + yen(r.price),
-'仕入れ価格：' + yen(r.cost),
-'カテゴリ手数料（' + r.rate + '%）：−' + yen(r.fee),
-'配送（' + modeLabel + '）：−' + yen(r.delivery),
-'その他経費：−' + yen(r.other),
-'利益：' + yen(r.profit) + '（利益率 ' + margin + '）'
+'販売価格：' + yen(r.price) + ' × ' + r.sellQty + '個 ＝ ' + yen(r.revenue),
+'仕入れ価格：' + yen(r.cost) + ' × ' + r.sellQty + '個（販売分）',
+'仕入れ個数：' + r.buyQty + '個（仕入れ総額 ' + yen(r.buyTotal) + '）',
+'販売個数：' + r.sellQty + '個',
+'カテゴリ手数料（' + r.rate + '%・合計）：−' + yen(r.feeTotal),
+'配送（' + modeLabel + '・合計）：−' + yen(r.deliveryTotal),
+'その他経費（合計）：−' + yen(r.otherTotal),
+'利益（合計）：' + yen(r.profit) + '（1点あたり ' + yen(r.unitProfit) + '／利益率 ' + margin + '）',
+'残り在庫：' + r.remaining + '個'
 ].join('\n');
 function done(){
 var t = $('toast'); t.classList.add('show');
@@ -579,6 +627,7 @@ document.body.removeChild(ta); done();
 // reset every field to blank, and reset category / mode / chips
 function resetFields(){
 priceEl.value=''; costEl.value=''; rateEl.value='';
+buyQtyEl.value='1'; sellQtyEl.value='1';
 fbaFeeEl.value=''; storageEl.value='';
 shipFeeEl.value=''; packingEl.value=''; otherEl.value='';
 catEl.selectedIndex = 0;
