@@ -186,6 +186,21 @@ border-radius:12px;padding:13px 14px;
 .btn:active{transform:translateY(1px)}
 .top-actions{display:flex;justify-content:flex-end;gap:8px;margin:0 0 10px}
 .btn-sm{flex:0 0 auto;padding:9px 16px;font-size:13.5px;min-height:0}
+.hist-save{display:flex;gap:8px;margin-bottom:12px}
+.hist-save .btn{flex:0 0 auto;width:auto;min-width:72px}
+.hist-save input{flex:1;min-width:0;font:inherit;font-size:16px;padding:11px 12px;border:1.5px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--input-bg);color:var(--ink)}
+.hist-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.hist-item{border:1px solid var(--line);border-radius:var(--radius-md);padding:12px;background:var(--card-2)}
+.hist-name{font-weight:700;font-size:15px;word-break:break-all}
+.hist-name input{width:100%;font:inherit;font-size:16px;padding:8px 10px;border:1.5px solid var(--accent);border-radius:var(--radius-sm);background:var(--input-bg);color:var(--ink);box-sizing:border-box}
+.hist-meta{font-size:12.5px;color:var(--muted);margin-top:4px}
+.hist-meta b{color:var(--ink-2)}
+.hist-meta b.loss{color:var(--red)}
+.hist-btns{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.hist-btns button{flex:1 1 0;padding:8px 6px;font:inherit;font-size:13px;font-weight:700;border-radius:var(--radius-sm);border:1.5px solid var(--line-strong);background:var(--card);color:var(--ink-2)}
+.hist-btns button.open{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.hist-btns button.del{color:var(--red);border-color:var(--red)}
+.hist-empty{font-size:13px;color:var(--muted);margin:0}
 .fixed-note{margin:8px 0 0;font-size:12px;color:var(--muted)}
 .breakeven{
 display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;
@@ -412,6 +427,17 @@ transition:opacity.2s ease, transform.2s ease;z-index:50;box-shadow:var(--shadow
 <button type="button" class="btn btn-primary" id="copyBtn">結果をコピーする</button>
 <button type="button" class="btn btn-clear" id="clearBtn">オールクリア</button>
 </div>
+</section>
+
+<!-- HISTORY -->
+<section class="card">
+<h2><span class="num">★</span>計算履歴</h2>
+<p class="hint">今の計算を名前を付けて保存できます。「開く」で入力を復元します。保存先はこのスマホの中です。</p>
+<div class="hist-save">
+<input id="histName" type="text" placeholder="名前（空欄なら日時と価格）" maxlength="60">
+<button type="button" class="btn btn-primary btn-sm" id="histSaveBtn">保存</button>
+</div>
+<ul class="hist-list" id="histList"></ul>
 </section>
 
 <!-- SETTINGS -->
@@ -722,10 +748,111 @@ priceEl.focus();
 $('clearBtn').addEventListener('click', clearAll);
 $('resetTopBtn').addEventListener('click', clearAll);
 
-// always open blank: stop the browser restoring the previous session's inputs
+// ---- input memory (kept until reset) ----
+var STATE_KEY = 'amzcalc_state', HIST_KEY = 'amzcalc_history';
+var FIELDS = {price:priceEl, cost:costEl, feeRate:rateEl, buyQty:buyQtyEl, sellQty:sellQtyEl, setQty:setQtyEl, fbaFee:fbaFeeEl, storage:storageEl, shipFee:shipFeeEl, packing:packingEl, other:otherEl};
+function lsGet(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } }
+function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+function lsDel(k){ try { localStorage.removeItem(k); } catch(e){} }
+function getState(){
+var v = {};
+Object.keys(FIELDS).forEach(function(k){ v[k] = FIELDS[k].value; });
+return { v:v, cat:catEl.selectedIndex, mode:mode };
+}
+function setState(st){
+if(!st || !st.v) return false;
+Object.keys(FIELDS).forEach(function(k){ if(st.v[k] !== undefined) FIELDS[k].value = st.v[k]; });
+if(typeof st.cat === 'number' && st.cat >= 0 && st.cat < catEl.options.length) catEl.selectedIndex = st.cat;
+// refresh chip highlight to match the fee inputs
+fbaFeeEl.dispatchEvent(new Event('input')); shipFeeEl.dispatchEvent(new Event('input'));
+setMode(st.mode === 'self' ? 'self' : 'fba');
+return true;
+}
+function saveState(){ lsSet(STATE_KEY, getState()); }
+var saveTimer = null;
+function saveSoon(){ clearTimeout(saveTimer); saveTimer = setTimeout(saveState, 150); }
+document.querySelector('main').addEventListener('input', function(e){ if(FIELDS[e.target.id]) saveSoon(); });
+catEl.addEventListener('change', saveSoon);
+['modeFba','modeSelf'].forEach(function(id){ $(id).addEventListener('click', saveSoon); });
+document.querySelectorAll('.chip').forEach(function(c){ c.addEventListener('click', saveSoon); });
+// reset clears the memory
+[$('clearBtn'), $('resetTopBtn')].forEach(function(b){ b.addEventListener('click', function(){ clearTimeout(saveTimer); lsDel(STATE_KEY); }); });
+
+// ---- history ----
+function toast(msg){
+var t = $('toast'); t.textContent = msg; t.classList.add('show');
+setTimeout(function(){ t.classList.remove('show'); t.textContent = 'コピーしました'; }, 1800);
+}
+function getHist(){ var h = lsGet(HIST_KEY); return Array.isArray(h) ? h : []; }
+function setHist(h){ lsSet(HIST_KEY, h); renderHist(); }
+function stamp(d){
+d = new Date(d);
+function z(n){ return (n < 10 ? '0' : '') + n; }
+return (d.getMonth()+1) + '/' + d.getDate() + ' ' + z(d.getHours()) + ':' + z(d.getMinutes());
+}
+function renderHist(){
+var list = $('histList'), h = getHist();
+list.innerHTML = '';
+if(!h.length){ list.innerHTML = '<li class="hist-empty">まだ保存した計算はありません。</li>'; return; }
+h.forEach(function(item){
+var li = document.createElement('li'); li.className = 'hist-item';
+var name = document.createElement('div'); name.className = 'hist-name'; name.textContent = item.name;
+var meta = document.createElement('div'); meta.className = 'hist-meta';
+var r = item.r || {};
+meta.innerHTML = stamp(item.at) + '　販売 <b>' + yen(r.price || 0) + '</b>　仕入 <b>' + yen(r.cost || 0) + '</b><br>利益 <b class="' + ((r.profit || 0) < 0 ? 'loss' : '') + '">' + yen(r.profit || 0) + '</b>　利益率 <b>' + (r.margin || '—') + '</b>　' + (r.cat || '');
+var btns = document.createElement('div'); btns.className = 'hist-btns';
+function mk(label, cls, fn){ var b = document.createElement('button'); b.type = 'button'; b.textContent = label; if(cls) b.className = cls; b.addEventListener('click', fn); btns.appendChild(b); return b; }
+mk('開く', 'open', function(){
+setState(item.state); saveState();
+window.scrollTo({ top: 0, behavior: 'smooth' });
+toast('「' + item.name + '」を開きました');
+});
+var renBtn = mk('名前変更', '', function(){
+if(name.querySelector('input')){ commit(); return; }
+var inp = document.createElement('input'); inp.type = 'text'; inp.maxLength = 60; inp.value = item.name;
+name.textContent = ''; name.appendChild(inp); inp.focus(); inp.select();
+renBtn.textContent = '決定';
+inp.addEventListener('keydown', function(e){ if(e.key === 'Enter') commit(); });
+});
+function commit(){
+var inp = name.querySelector('input'); if(!inp) return;
+var nv = inp.value.trim();
+var all = getHist();
+all.forEach(function(x){ if(x.id === item.id && nv) x.name = nv; });
+setHist(all);
+if(nv) toast('名前を変更しました');
+}
+mk('削除', 'del', function(){
+if(!confirm('「' + item.name + '」を履歴から削除しますか？')) return;
+setHist(getHist().filter(function(x){ return x.id !== item.id; }));
+toast('削除しました');
+});
+li.appendChild(name); li.appendChild(meta); li.appendChild(btns);
+list.appendChild(li);
+});
+}
+$('histSaveBtn').addEventListener('click', function(){
+var r = calc();
+var st = getState();
+var nm = $('histName').value.trim();
+if(!nm) nm = stamp(Date.now()) + ' ¥' + Math.round(r.price).toLocaleString('ja-JP');
+var item = {
+id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+name: nm, at: Date.now(), state: st,
+r: { price: r.price, cost: r.cost, profit: r.profit, margin: r.revenue > 0 ? (r.profit / r.revenue * 100).toFixed(1) + '%' : '—', cat: catEl.options[catEl.selectedIndex].textContent }
+};
+var h = getHist(); h.unshift(item); setHist(h);
+$('histName').value = '';
+toast('履歴に保存しました');
+});
+$('histName').addEventListener('keydown', function(e){ if(e.key === 'Enter') $('histSaveBtn').click(); });
+
+// open: restore the inputs kept from last time, or start blank with the fixed category
 document.querySelectorAll('input').forEach(function(el){ el.setAttribute('autocomplete','off'); });
-resetFields();
-window.addEventListener('pageshow', function(e){ if(e.persisted) resetFields(); });
+function startUp(){ if(!setState(lsGet(STATE_KEY))) resetFields(); }
+startUp();
+renderHist();
+window.addEventListener('pageshow', function(e){ if(e.persisted){ startUp(); renderHist(); } });
 })();
 </script>
 </body>
