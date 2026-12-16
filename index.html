@@ -184,6 +184,9 @@ border-radius:12px;padding:13px 14px;
 .btn-ghost{background:transparent;color:var(--ink-2);border:1.5px solid var(--line-strong);flex:0 1 auto}
 .btn-clear{background:var(--red-soft);color:var(--red);border:1.5px solid var(--red);flex:0 1 auto}
 .btn:active{transform:translateY(1px)}
+.top-actions{display:flex;justify-content:flex-end;gap:8px;margin:0 0 10px}
+.btn-sm{flex:0 0 auto;padding:9px 16px;font-size:13.5px;min-height:0}
+.fixed-note{margin:8px 0 0;font-size:12px;color:var(--muted)}
 .breakeven{
 display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;
 background:var(--card-2);border:1px dashed var(--line-strong);border-radius:var(--radius-md);padding:13px 14px;margin-top:4px;
@@ -210,6 +213,10 @@ transition:opacity.2s ease, transform.2s ease;z-index:50;box-shadow:var(--shadow
 <main class="wrap">
 <div class="lead">
 <p><strong>売値と仕入れ、個数を入れるだけ。</strong>販売手数料と送料を引いた利益と利益率は、入力欄の下の結果に出ます。結果は販売個数分の合計です。</p>
+</div>
+
+<div class="top-actions">
+<button type="button" class="btn btn-clear btn-sm" id="resetTopBtn">リセット</button>
 </div>
 
 <!-- 1. PRICE -->
@@ -407,6 +414,17 @@ transition:opacity.2s ease, transform.2s ease;z-index:50;box-shadow:var(--shadow
 </div>
 </section>
 
+<!-- SETTINGS -->
+<section class="card">
+<h2><span class="num">⚙</span>設定</h2>
+<p class="hint">開いたときとリセット後に選ばれるカテゴリです。上のカテゴリを今だけ変えても、ここは変わりません。</p>
+<div class="field">
+<label for="fixedCat">固定カテゴリ</label>
+<select id="fixedCat"></select>
+</div>
+<p class="fixed-note" id="fixedNote"></p>
+</section>
+
 <p class="note">
 ※ 販売手数料率・FBA手数料・送料は目安です。実際の金額は商品サイズ・重量・地域・契約で変わるため、出品前に
 <a href="https://sellercentral.amazon.co.jp/" target="_blank" rel="noopener">セラーセントラル</a>
@@ -423,6 +441,30 @@ var priceEl=$('price'), costEl=$('cost'), catEl=$('category'), rateEl=$('feeRate
 var buyQtyEl=$('buyQty'), sellQtyEl=$('sellQty'), setQtyEl=$('setQty');
 var fbaFeeEl=$('fbaFee'), storageEl=$('storage'), shipFeeEl=$('shipFee'), packingEl=$('packing'), otherEl=$('other');
 var mode = 'fba';
+var FIXED_KEY = 'amzcalc_fixed_category';
+var DEFAULT_FIXED = 'おもちゃ・ホビー（カード含む）';
+var fixedEl = $('fixedCat');
+Array.prototype.forEach.call(catEl.options, function(o){
+var n = document.createElement('option');
+n.textContent = o.textContent + '（' + o.value + '%）';
+n.value = o.textContent;
+fixedEl.appendChild(n);
+});
+function getFixed(){
+var v = null;
+try { v = localStorage.getItem(FIXED_KEY); } catch(e){}
+var ok = Array.prototype.some.call(catEl.options, function(o){ return o.textContent === v; });
+return ok ? v : DEFAULT_FIXED;
+}
+function applyFixedCategory(){
+var name = getFixed();
+Array.prototype.forEach.call(catEl.options, function(o, i){ if(o.textContent === name) catEl.selectedIndex = i; });
+rateEl.value = catEl.value;
+}
+function showFixed(){
+fixedEl.value = getFixed();
+$('fixedNote').textContent = '今の固定：' + getFixed() + '（開いたとき・リセット後）';
+}
 
 function num(el){
 var v = parseFloat(el.value);
@@ -651,7 +693,7 @@ priceEl.value=''; costEl.value=''; rateEl.value='';
 buyQtyEl.value='1'; sellQtyEl.value='1'; setQtyEl.value='1';
 fbaFeeEl.value=''; storageEl.value='';
 shipFeeEl.value=''; packingEl.value=''; otherEl.value='';
-catEl.selectedIndex = 0;
+applyFixedCategory();
 document.querySelectorAll('.chip').forEach(function(c){ c.setAttribute('aria-pressed','false'); });
 mode = 'fba';
 $('modeFba').setAttribute('aria-pressed','true');
@@ -661,13 +703,24 @@ $('panelSelf').hidden = true;
 calc();
 }
 
-// all clear button
-$('clearBtn').addEventListener('click', function(){
+// fixed category setting
+fixedEl.addEventListener('change', function(){
+try { localStorage.setItem(FIXED_KEY, fixedEl.value); } catch(e){}
+showFixed();
+var t = $('toast'); t.textContent = '固定カテゴリを変更しました（次のリセットから）'; t.classList.add('show');
+setTimeout(function(){ t.classList.remove('show'); t.textContent = 'コピーしました'; }, 1800);
+});
+showFixed();
+
+// all clear button (bottom) and reset button (top) do the same
+function clearAll(){
 resetFields();
 var t = $('toast'); t.textContent = 'すべてクリアしました'; t.classList.add('show');
 setTimeout(function(){ t.classList.remove('show'); t.textContent = 'コピーしました'; }, 1800);
 priceEl.focus();
-});
+}
+$('clearBtn').addEventListener('click', clearAll);
+$('resetTopBtn').addEventListener('click', clearAll);
 
 // always open blank: stop the browser restoring the previous session's inputs
 document.querySelectorAll('input').forEach(function(el){ el.setAttribute('autocomplete','off'); });
