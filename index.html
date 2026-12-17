@@ -202,6 +202,12 @@ border-radius:12px;padding:13px 14px;
 .hist-btns button.del{color:var(--red);border-color:var(--red)}
 .hist-empty{font-size:13px;color:var(--muted);margin:0}
 .fixed-note{margin:8px 0 0;font-size:12px;color:var(--muted)}
+.name-row{display:flex;gap:8px;align-items:center}
+.name-row + .name-row{margin-top:10px}
+.name-row label{flex:0 0 auto;font-size:13px;font-weight:700;color:var(--ink-2);min-width:44px}
+.name-row input{flex:1;min-width:0;font:inherit;font-size:16px;padding:11px 12px;border:1.5px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--input-bg);color:var(--ink)}
+.name-row input:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.name-row .btn{flex:0 0 auto;min-width:72px}
 .breakeven{
 display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;
 background:var(--card-2);border:1px dashed var(--line-strong);border-radius:var(--radius-md);padding:13px 14px;margin-top:4px;
@@ -233,6 +239,22 @@ transition:opacity.2s ease, transform.2s ease;z-index:50;box-shadow:var(--shadow
 <div class="top-actions">
 <button type="button" class="btn btn-clear btn-sm" id="resetTopBtn">リセット</button>
 </div>
+
+<!-- NAMES -->
+<section class="card">
+<h2><span class="num">✎</span>名前</h2>
+<p class="hint">商品名などを2つまで入れておけます。「コピー」でその枠だけコピーします。</p>
+<div class="name-row">
+<label for="name1">名前1</label>
+<input id="name1" type="text" placeholder="例：商品名">
+<button type="button" class="btn btn-primary btn-sm" data-copy="name1">コピー</button>
+</div>
+<div class="name-row">
+<label for="name2">名前2</label>
+<input id="name2" type="text" placeholder="例：型番・メモ">
+<button type="button" class="btn btn-primary btn-sm" data-copy="name2">コピー</button>
+</div>
+</section>
 
 <!-- 1. PRICE -->
 <section class="card">
@@ -434,7 +456,7 @@ transition:opacity.2s ease, transform.2s ease;z-index:50;box-shadow:var(--shadow
 <h2><span class="num">★</span>計算履歴</h2>
 <p class="hint">今の計算を名前を付けて保存できます。「開く」で入力を復元します。保存先はこのスマホの中です。</p>
 <div class="hist-save">
-<input id="histName" type="text" placeholder="名前（空欄なら日時と価格）" maxlength="60">
+<input id="histName" type="text" placeholder="名前（空欄なら名前1、なければ日時と価格）" maxlength="60">
 <button type="button" class="btn btn-primary btn-sm" id="histSaveBtn">保存</button>
 </div>
 <ul class="hist-list" id="histList"></ul>
@@ -463,6 +485,9 @@ transition:opacity.2s ease, transform.2s ease;z-index:50;box-shadow:var(--shadow
 <script>
 (function(){
 var $ = function(id){ return document.getElementById(id);};
+// embed=1: used inside keepa.html (own input memory, no lead text)
+var EMBED = /[?&]embed=1(&|$)/.test(location.search);
+if(EMBED){ var ld = document.querySelector('.lead'); if(ld) ld.style.display = 'none'; document.querySelector('.wrap').style.padding = '0 0 20px'; }
 var priceEl=$('price'), costEl=$('cost'), catEl=$('category'), rateEl=$('feeRate');
 var buyQtyEl=$('buyQty'), sellQtyEl=$('sellQty'), setQtyEl=$('setQty');
 var fbaFeeEl=$('fbaFee'), storageEl=$('storage'), shipFeeEl=$('shipFee'), packingEl=$('packing'), otherEl=$('other');
@@ -681,12 +706,39 @@ if(on) matched = true;
 wireChips('fbaChips', fbaFeeEl);
 wireChips('shipChips', shipFeeEl);
 
+// copy text (clipboard API, with fallback)
+function copyText(text, done){
+if(navigator.clipboard && navigator.clipboard.writeText){
+navigator.clipboard.writeText(text).then(done, function(){ legacyCopy(text); done(); });
+} else { legacyCopy(text); done(); }
+}
+function legacyCopy(text){
+var ta = document.createElement('textarea');
+ta.value = text; ta.setAttribute('readonly',''); ta.style.position='fixed'; ta.style.opacity='0';
+document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+try { document.execCommand('copy');} catch(e){}
+document.body.removeChild(ta);
+}
+// name boxes: copy one at a time
+document.querySelectorAll('[data-copy]').forEach(function(b){
+b.addEventListener('click', function(){
+var v = $(b.getAttribute('data-copy')).value;
+var t = $('toast');
+if(!v){ t.textContent = 'まだ入っていません'; }
+else { t.textContent = b.getAttribute('data-copy') === 'name1' ? '名前1をコピーしました' : '名前2をコピーしました'; }
+if(v) copyText(v, function(){});
+t.classList.add('show');
+setTimeout(function(){ t.classList.remove('show'); t.textContent = 'コピーしました'; }, 1800);
+});
+});
+
 // copy
 $('copyBtn').addEventListener('click', function(){
 var r = calc();
 var modeLabel = mode === 'fba'? 'FBA': '自己発送';
 var margin = r.revenue > 0? (r.profit / r.revenue * 100).toFixed(1) + '%': '—';
-var text = [
+var names = [$('name1').value.trim(), $('name2').value.trim()].filter(Boolean);
+var text = names.concat([
 '',
 '販売価格：' + yen(r.price) + ' × ' + r.sellQty + r.sellUnit + ' ＝ ' + yen(r.revenue),
 '仕入れ価格：' + yen(r.cost) + ' × ' + r.soldUnits + '個（販売分）',
@@ -698,19 +750,12 @@ var text = [
 'その他経費（合計）：−' + yen(r.otherTotal),
 '利益（合計）：' + yen(r.profit) + '（' + r.perLabel + ' ' + yen(r.unitProfit) + '／利益率 ' + margin + '）',
 '残り在庫：' + r.remaining + '個'
-].join('\n');
+]).join('\n');
 function done(){
 var t = $('toast'); t.classList.add('show');
 setTimeout(function(){ t.classList.remove('show');}, 1800);
 }
-if(navigator.clipboard && navigator.clipboard.writeText){
-navigator.clipboard.writeText(text).then(done, done);
-} else {
-var ta = document.createElement('textarea');
-ta.value = text; document.body.appendChild(ta); ta.select();
-try { document.execCommand('copy');} catch(e){}
-document.body.removeChild(ta); done();
-}
+copyText(text, done);
 });
 
 // reset every field to blank, and reset category / mode / chips
@@ -719,6 +764,7 @@ priceEl.value=''; costEl.value=''; rateEl.value='';
 buyQtyEl.value='1'; sellQtyEl.value='1'; setQtyEl.value='1';
 fbaFeeEl.value=''; storageEl.value='';
 shipFeeEl.value=''; packingEl.value=''; otherEl.value='';
+$('name1').value=''; $('name2').value='';
 applyFixedCategory();
 document.querySelectorAll('.chip').forEach(function(c){ c.setAttribute('aria-pressed','false'); });
 mode = 'fba';
@@ -749,8 +795,8 @@ $('clearBtn').addEventListener('click', clearAll);
 $('resetTopBtn').addEventListener('click', clearAll);
 
 // ---- input memory (kept until reset) ----
-var STATE_KEY = 'amzcalc_state', HIST_KEY = 'amzcalc_history';
-var FIELDS = {price:priceEl, cost:costEl, feeRate:rateEl, buyQty:buyQtyEl, sellQty:sellQtyEl, setQty:setQtyEl, fbaFee:fbaFeeEl, storage:storageEl, shipFee:shipFeeEl, packing:packingEl, other:otherEl};
+var STATE_KEY = EMBED ? 'amzcalc_keepa_state' : 'amzcalc_state', HIST_KEY = 'amzcalc_history';
+var FIELDS = {price:priceEl, cost:costEl, feeRate:rateEl, buyQty:buyQtyEl, sellQty:sellQtyEl, setQty:setQtyEl, fbaFee:fbaFeeEl, storage:storageEl, shipFee:shipFeeEl, packing:packingEl, other:otherEl, name1:$('name1'), name2:$('name2')};
 function lsGet(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } }
 function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
 function lsDel(k){ try { localStorage.removeItem(k); } catch(e){} }
@@ -761,7 +807,7 @@ return { v:v, cat:catEl.selectedIndex, mode:mode };
 }
 function setState(st){
 if(!st || !st.v) return false;
-Object.keys(FIELDS).forEach(function(k){ if(st.v[k] !== undefined) FIELDS[k].value = st.v[k]; });
+Object.keys(FIELDS).forEach(function(k){ if(st.v[k] !== undefined) FIELDS[k].value = st.v[k]; else if(k === 'name1' || k === 'name2') FIELDS[k].value = ''; });
 if(typeof st.cat === 'number' && st.cat >= 0 && st.cat < catEl.options.length) catEl.selectedIndex = st.cat;
 // refresh chip highlight to match the fee inputs
 fbaFeeEl.dispatchEvent(new Event('input')); shipFeeEl.dispatchEvent(new Event('input'));
@@ -835,6 +881,7 @@ $('histSaveBtn').addEventListener('click', function(){
 var r = calc();
 var st = getState();
 var nm = $('histName').value.trim();
+if(!nm) nm = $('name1').value.trim();
 if(!nm) nm = stamp(Date.now()) + ' ¥' + Math.round(r.price).toLocaleString('ja-JP');
 var item = {
 id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),

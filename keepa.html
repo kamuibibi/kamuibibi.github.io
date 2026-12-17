@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Keepaグラフ計算機（試作）</title>
+<style>
+:root{--bg:#f4f4f1;--card:#fff;--ink:#141a22;--ink-2:#3c4754;--muted:#6b7684;--line:#e3e1da;--line-strong:#d2cfc6;--accent:#d96c00;--accent-soft:#fff1de;--red:#c0271a;--input-bg:#fff}
+@media (prefers-color-scheme: dark){:root{--bg:#0f1318;--card:#1a212b;--ink:#f2f4f6;--ink-2:#c7cfd8;--muted:#96a2b0;--line:#2c3642;--line-strong:#3a4655;--accent:#ff9900;--accent-soft:#33260f;--red:#ff7a6e;--input-bg:#141b24}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;line-height:1.55}
+.wrap{max-width:680px;margin:0 auto;padding:14px 14px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin-top:12px}
+h1{font-size:17px;margin:2px 2px 0;font-weight:900}
+.sub{font-size:12px;color:var(--muted);margin:2px 2px 0}
+.row{display:flex;gap:8px}
+.row input{flex:1;min-width:0;font:inherit;font-size:18px;font-weight:700;letter-spacing:.04em;padding:12px;border:1.5px solid var(--line-strong);border-radius:12px;background:var(--input-bg);color:var(--ink);text-transform:uppercase}
+.row input:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.btn{border:0;cursor:pointer;font:inherit;font-weight:800;font-size:14.5px;border-radius:12px;padding:12px 14px;background:var(--ink);color:var(--card);white-space:nowrap}
+.btn-ghost{background:transparent;color:var(--ink-2);border:1.5px solid var(--line-strong)}
+.btns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.btns .btn{flex:1}
+.msg{font-size:13px;margin:10px 2px 0;color:var(--ink-2)}
+.msg.err{color:var(--red);font-weight:700}
+.msg a{color:var(--accent);font-weight:700}
+.graph{margin-top:12px;background:#fff;border-radius:12px;overflow:hidden;min-height:60px;display:flex;align-items:center;justify-content:center;color:#6b7684;font-size:13px}
+.graph img{display:block;width:100%;height:auto}
+.ranges{display:flex;gap:6px;margin-top:10px}
+.ranges button{flex:1;border:1.5px solid var(--line-strong);background:var(--card);color:var(--ink-2);font:inherit;font-size:13px;font-weight:700;padding:8px 4px;border-radius:999px;cursor:pointer}
+.ranges button[aria-pressed="true"]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.links{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:13px}
+.links a{color:var(--accent);font-weight:700}
+#scanBox{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px}
+#scanBox.show{display:flex}
+#scanBox video{width:100%;max-width:520px;border-radius:14px;background:#000}
+#scanBox p{color:#fff;font-size:14px;margin:12px 0}
+iframe{width:100%;border:0;display:block;margin-top:4px;height:1600px}
+</style>
+<script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+</head>
+<body>
+<main class="wrap">
+<h1>Keepaグラフ計算機 <span style="font-size:12px;color:var(--muted);font-weight:700">試作</span></h1>
+<p class="sub">ASINを入れるか、バーコードを読むとKeepaのグラフが出ます。下はいつもの計算機です（<a href="./" style="color:inherit">通常の計算機</a>とは入力が別に記憶されます）。</p>
+
+<section class="card">
+<div class="row">
+<input id="asin" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ASIN（例：B0HMGJCGVN）" maxlength="20">
+<button type="button" class="btn" id="showBtn">表示</button>
+</div>
+<div class="btns">
+<button type="button" class="btn btn-ghost" id="scanBtn">📷 バーコードを読む</button>
+<button type="button" class="btn btn-ghost" id="clearAsin">消す</button>
+</div>
+<p class="msg" id="msg"></p>
+
+<div class="ranges" id="ranges">
+<button type="button" data-r="30" aria-pressed="false">1か月</button>
+<button type="button" data-r="90" aria-pressed="true">3か月</button>
+<button type="button" data-r="180" aria-pressed="false">6か月</button>
+<button type="button" data-r="365" aria-pressed="false">1年</button>
+</div>
+<div class="graph" id="graph">ここにグラフが出ます</div>
+<div class="links" id="links"></div>
+</section>
+
+<iframe id="calc" src="./?embed=1" title="Amazon計算機"></iframe>
+</main>
+
+<div id="scanBox">
+<video id="video" playsinline muted></video>
+<p id="scanMsg">バーコードを枠に入れてください</p>
+<button type="button" class="btn btn-ghost" id="scanStop" style="color:#fff;border-color:#fff">やめる</button>
+</div>
+
+<script>
+(function(){
+var $ = function(id){ return document.getElementById(id); };
+var KEY = 'amzcalc_keepa_asin';
+var range = 90, cur = '';
+
+function setMsg(t, err, html){ var m = $('msg'); m.className = 'msg' + (err ? ' err' : ''); if(html) m.innerHTML = t; else m.textContent = t; }
+
+// ISBN-13 (978...) -> ISBN-10 (= ASIN for books)
+function isbn13to10(c){
+  if(!/^978\d{10}$/.test(c)) return null;
+  var b = c.slice(3, 12), s = 0;
+  for(var i = 0; i < 9; i++) s += (10 - i) * +b[i];
+  var d = (11 - s % 11) % 11;
+  return b + (d === 10 ? 'X' : String(d));
+}
+// returns {asin} or {jan}
+function classify(raw){
+  var c = String(raw || '').trim().toUpperCase().replace(/[\s-]/g, '');
+  var m = c.match(/(?:\/DP\/|\/GP\/PRODUCT\/|ASIN=)([A-Z0-9]{10})/);
+  if(m) return { asin: m[1] };
+  if(/^B0[A-Z0-9]{8}$/.test(c)) return { asin: c };
+  if(/^\d{9}[\dX]$/.test(c)) return { asin: c };          // ISBN-10
+  var i10 = isbn13to10(c); if(i10) return { asin: i10, note: 'ISBN ' + c };
+  if(/^\d{8}$|^\d{12,14}$/.test(c)) return { jan: c };
+  if(/^[A-Z0-9]{10}$/.test(c)) return { asin: c };
+  return {};
+}
+
+function graphUrl(a){
+  var w = Math.min(1000, Math.round(($('graph').clientWidth || 360) * (window.devicePixelRatio > 1 ? 2 : 1)));
+  var h = Math.round(w * 0.5);
+  return 'https://graph.keepa.com/pricehistory.png?asin=' + encodeURIComponent(a) + '&domain=co.jp&range=' + range +
+    '&amazon=1&new=1&used=1&salesrank=1&width=' + w + '&height=' + h;
+}
+function showLinks(a, jan){
+  var q = a || jan;
+  var html = '';
+  if(a) html += '<a href="https://www.amazon.co.jp/dp/' + a + '" target="_blank" rel="noopener">Amazonで開く</a>' +
+                '<a href="https://keepa.com/#!product/5-' + a + '" target="_blank" rel="noopener">Keepaで開く</a>';
+  else html += '<a href="https://www.amazon.co.jp/s?k=' + encodeURIComponent(q) + '" target="_blank" rel="noopener">AmazonでJAN検索</a>' +
+               '<a href="https://keepa.com/#!search/5-' + encodeURIComponent(q) + '" target="_blank" rel="noopener">KeepaでJAN検索</a>';
+  $('links').innerHTML = html;
+}
+function show(a){
+  cur = a;
+  try { localStorage.setItem(KEY, a); } catch(e){}
+  var g = $('graph'); g.textContent = '読み込み中…';
+  var img = new Image();
+  img.alt = 'Keepa価格グラフ ' + a;
+  img.onload = function(){ if(cur !== a) return; g.innerHTML = ''; g.appendChild(img); };
+  img.onerror = function(){ if(cur !== a) return; g.textContent = 'グラフを読み込めませんでした'; setMsg('グラフを読み込めませんでした（通信かKeepa側の問題）', true); };
+  img.src = graphUrl(a);
+  showLinks(a);
+  // put the ASIN into 名前2 of the calculator if it is empty
+  try {
+    var d = $('calc').contentDocument, n2 = d && d.getElementById('name2');
+    if(n2 && !n2.value){ n2.value = a; n2.dispatchEvent(new Event('input', { bubbles: true })); }
+  } catch(e){}
+}
+function go(raw){
+  var r = classify(raw);
+  if(r.asin){
+    $('asin').value = r.asin;
+    setMsg(r.note ? r.note + ' → ASIN ' + r.asin : 'ASIN ' + r.asin + ' のグラフ（データが無い商品は「no price history」と出ます）');
+    show(r.asin);
+  } else if(r.jan){
+    $('asin').value = r.jan;
+    cur = '';
+    $('graph').textContent = 'JANからASINへの変換は試作ではまだできません';
+    setMsg('JAN ' + r.jan + ' を読みました。下のリンクでASINを調べて、上の欄に入れてください。', false);
+    showLinks('', r.jan);
+  } else {
+    setMsg('ASIN（Bから始まる10文字）かJANを入れてください', true);
+  }
+}
+
+$('showBtn').addEventListener('click', function(){ go($('asin').value); });
+$('asin').addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); go($('asin').value); this.blur(); } });
+$('clearAsin').addEventListener('click', function(){
+  $('asin').value = ''; cur = ''; setMsg(''); $('links').innerHTML = '';
+  $('graph').textContent = 'ここにグラフが出ます';
+  try { localStorage.removeItem(KEY); } catch(e){}
+});
+document.querySelectorAll('#ranges button').forEach(function(b){
+  b.addEventListener('click', function(){
+    document.querySelectorAll('#ranges button').forEach(function(x){ x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+    range = +b.getAttribute('data-r');
+    if(cur) show(cur);
+  });
+});
+
+// ---- barcode scan (ZXing; works on iPhone Safari too) ----
+var reader = null;
+function stopScan(){
+  try { if(reader) reader.reset(); } catch(e){}
+  $('scanBox').classList.remove('show');
+}
+$('scanStop').addEventListener('click', stopScan);
+$('scanBtn').addEventListener('click', function(){
+  if(!window.ZXing){ setMsg('読み取り部品を読み込めませんでした。通信を確認してください', true); return; }
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ setMsg('このブラウザではカメラが使えません', true); return; }
+  var hints = new Map();
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.EAN_8, ZXing.BarcodeFormat.UPC_A, ZXing.BarcodeFormat.UPC_E, ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.QR_CODE]);
+  reader = new ZXing.BrowserMultiFormatReader(hints);
+  $('scanMsg').textContent = 'バーコードを枠に入れてください';
+  $('scanBox').classList.add('show');
+  reader.decodeFromConstraints({ video: { facingMode: { ideal: 'environment' } } }, 'video', function(res){
+    if(res){
+      var t = res.getText();
+      if(navigator.vibrate) navigator.vibrate(80);
+      stopScan();
+      go(t);
+    }
+  }).catch(function(e){
+    stopScan();
+    setMsg('カメラを使えませんでした（' + (e && e.name || e) + '）。Safariの設定でカメラを許可してください', true);
+  });
+});
+
+// make the calculator iframe as tall as its content
+var fr = $('calc');
+function fit(){
+  try { var d = fr.contentDocument; if(d && d.body){ var m = d.querySelector('main'); fr.style.height = Math.ceil((m || d.body).getBoundingClientRect().height + 16) + 'px'; } } catch(e){}
+}
+fr.addEventListener('load', function(){
+  fit();
+  try {
+    var d = fr.contentDocument;
+    if(window.ResizeObserver) new ResizeObserver(fit).observe(d.body);
+    d.addEventListener('click', function(){ setTimeout(fit, 60); });
+  } catch(e){}
+});
+window.addEventListener('resize', function(){ fit(); });
+
+// restore last ASIN
+var last = null; try { last = localStorage.getItem(KEY); } catch(e){}
+if(last){ $('asin').value = last; go(last); }
+})();
+</script>
+</body>
+</html>
