@@ -44,11 +44,11 @@ iframe{width:100%;border:0;display:block;margin-top:4px;height:1600px}
 <body>
 <main class="wrap">
 <h1>Keepaグラフ計算機 <span style="font-size:12px;color:var(--muted);font-weight:700">試作</span></h1>
-<p class="sub">ASINを入れるか、バーコードを読むとKeepaのグラフが出ます。下はいつもの計算機です（<a href="./" style="color:inherit">通常の計算機</a>とは入力が別に記憶されます）。</p>
+<p class="sub">ASINかJANを入れるか、バーコードを読むとKeepaのグラフが出ます。下はいつもの計算機です（<a href="./" style="color:inherit">通常の計算機</a>とは入力が別に記憶されます）。</p>
 
 <section class="card">
 <div class="row">
-<input id="asin" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ASIN（例：B0HMGJCGVN）" maxlength="20">
+<input id="asin" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ASIN または JAN" maxlength="20">
 <button type="button" class="btn" id="showBtn">表示</button>
 </div>
 <div class="btns">
@@ -136,6 +136,44 @@ function show(a){
     if(n2 && !n2.value){ n2.value = a; n2.dispatchEvent(new Event('input', { bubbles: true })); }
   } catch(e){}
 }
+// JAN -> ASIN (AmazonリサーチGASの窓口。KeepaのデータでJANを引く。2026-12-18)
+var J2A = 'https://script.google.com/macros/s/AKfycbzwJt3XsJ9MfFnsvL98DK91dtisNbDHW6HqQh-DCP5cVqqQXWp6SFEwr319mTOMgGHtUw/exec?jan=';
+function esc(t){ return String(t || '').replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
+function janFail(jan, why){
+  $('graph').textContent = 'JANからASINが見つかりませんでした';
+  setMsg('JAN ' + jan + '：' + why + '。下のリンクでASINを調べて、上の欄に入れてください。', true);
+  showLinks('', jan);
+}
+function janLookup(jan){
+  $('asin').value = jan;
+  cur = 'jan:' + jan;
+  var me = cur;
+  $('graph').textContent = 'JANからASINを探しています…';
+  setMsg('JAN ' + jan + ' からASINを探しています…');
+  $('links').innerHTML = '';
+  fetch(J2A + encodeURIComponent(jan)).then(function(res){ return res.json(); }).then(function(d){
+    if(cur !== me) return;
+    if(!d || !d.ok) return janFail(jan, (d && d.error) || '変換できませんでした');
+    var items = d.items || [];
+    if(!items.length) return janFail(jan, 'Amazon（Keepa）にこのJANの商品がありません');
+    if(items.length === 1){
+      $('asin').value = items[0].asin;
+      setMsg('JAN ' + jan + ' → ASIN ' + items[0].asin + (items[0].title ? '（' + items[0].title + '）' : ''));
+      show(items[0].asin);
+      return;
+    }
+    // 同じJANに商品が複数あるときは選んでもらう
+    $('graph').textContent = '下から商品を選んでください';
+    setMsg('JAN ' + jan + ' の商品が' + items.length + '件あります。選んでください。');
+    $('links').innerHTML = items.map(function(it){
+      return '<a href="#" data-a="' + esc(it.asin) + '">' + esc(it.asin) + (it.title ? ' ' + esc(it.title.slice(0, 30)) : '') + '</a>';
+    }).join('');
+    $('links').querySelectorAll('a[data-a]').forEach(function(a){
+      a.addEventListener('click', function(e){ e.preventDefault(); var x = a.getAttribute('data-a'); $('asin').value = x; setMsg('JAN ' + jan + ' → ASIN ' + x); show(x); });
+    });
+  }).catch(function(){ if(cur === me) janFail(jan, '通信できませんでした'); });
+}
+
 function go(raw){
   var r = classify(raw);
   if(r.asin){
@@ -143,11 +181,7 @@ function go(raw){
     setMsg(r.note ? r.note + ' → ASIN ' + r.asin : 'ASIN ' + r.asin + ' のグラフ（データが無い商品は「no price history」と出ます）');
     show(r.asin);
   } else if(r.jan){
-    $('asin').value = r.jan;
-    cur = '';
-    $('graph').textContent = 'JANからASINへの変換は試作ではまだできません';
-    setMsg('JAN ' + r.jan + ' を読みました。下のリンクでASINを調べて、上の欄に入れてください。', false);
-    showLinks('', r.jan);
+    janLookup(r.jan);
   } else {
     setMsg('ASIN（Bから始まる10文字）かJANを入れてください', true);
   }
