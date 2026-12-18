@@ -37,6 +37,21 @@ h1{font-size:17px;margin:2px 2px 0;font-weight:900}
 #scanBox.show{display:flex}
 #scanBox video{width:100%;max-width:520px;border-radius:14px;background:#000}
 #scanBox p{color:#fff;font-size:14px;margin:12px 0}
+/* 登録欄 2026-12-18 */
+.card h2{font-size:15px;margin:0 2px 8px;font-weight:900}
+.f{display:grid;grid-template-columns:5.2em 1fr;gap:8px 8px;align-items:center}
+.f label{font-size:13px;color:var(--ink-2);font-weight:700}
+.f input,.f select{width:100%;min-width:0;font:inherit;font-size:16px;padding:9px 10px;border:1.5px solid var(--line-strong);border-radius:10px;background:var(--input-bg);color:var(--ink)}
+.f input:focus,.f select:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.f .two{display:flex;gap:8px}
+.sites{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:14px}
+.sites label{color:var(--ink);font-weight:600;display:flex;align-items:center;gap:4px}
+.sites input{width:18px;height:18px}
+.regbtn{width:100%;margin-top:12px;background:var(--accent);color:#fff;font-size:16px}
+.regbtn:disabled{opacity:.5}
+.done{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--accent-soft);font-weight:800;font-size:15px}
+.tok{margin-top:10px;font-size:12px;color:var(--muted)}
+.tok input{font-size:14px;padding:6px 8px;border:1.5px solid var(--line-strong);border-radius:8px;background:var(--input-bg);color:var(--ink);width:12em}
 iframe{width:100%;border:0;display:block;margin-top:4px;height:1600px}
 </style>
 <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
@@ -65,6 +80,31 @@ iframe{width:100%;border:0;display:block;margin-top:4px;height:1600px}
 </div>
 <div class="graph" id="graph">ここにグラフが出ます</div>
 <div class="links" id="links"></div>
+</section>
+
+<section class="card" id="regCard">
+<h2>AppSheet（ナンバリング）に登録</h2>
+<div class="f">
+<label for="rJan">JAN</label><input id="rJan" inputmode="numeric" autocomplete="off">
+<label for="rAsin">ASIN</label><input id="rAsin" autocomplete="off" autocapitalize="characters" spellcheck="false">
+<label for="rName">商品名</label><input id="rName" autocomplete="off">
+<label for="rCost">仕入値</label><input id="rCost" inputmode="numeric" placeholder="円（手入力）">
+<label for="rPlace">仕入場所</label><input id="rPlace" list="placeList" autocomplete="off"><datalist id="placeList"></datalist>
+<label for="rQty">個数</label><input id="rQty" inputmode="numeric" value="1">
+<label for="rPrice">販売額</label><input id="rPrice" inputmode="numeric" placeholder="基本価格（Amazon価格を自動）">
+<label for="rMin">下限</label><input id="rMin" inputmode="numeric" placeholder="円（Amazonの最低価格）">
+<label for="rCond">状態</label><select id="rCond">
+<optgroup label="新品"><option>新品、未使用</option></optgroup>
+<optgroup label="中古"><option>未使用に近い</option><option>目立った傷や汚れなし</option><option>やや傷や汚れあり</option><option>傷や汚れあり</option><option>全体的に状態が悪い</option></optgroup>
+</select>
+<label>販売先</label><div class="sites" id="rSites">
+<label><input type="checkbox" value="Amazon" checked>Amazon</label><label><input type="checkbox" value="メルカリ">メルカリ</label><label><input type="checkbox" value="ラクマ">ラクマ</label><label><input type="checkbox" value="BASE">BASE</label><label><input type="checkbox" value="Yahoo!フリマ">Yahoo!フリマ</label><label><input type="checkbox" value="スニダン">スニダン</label>
+</div>
+<label for="rEc">EC記載</label><select id="rEc"><option>はい</option><option>いいえ</option></select>
+</div>
+<button type="button" class="btn regbtn" id="regBtn">登録（ナンバリングに1行追加）</button>
+<p class="msg" id="regMsg"></p>
+<div class="tok">合言葉 <input id="rTok" type="password" autocomplete="off" placeholder="最初に1回だけ"> <span id="tokState"></span></div>
 </section>
 
 <iframe id="calc" src="./?embed=1" title="Amazon計算機"></iframe>
@@ -139,6 +179,27 @@ function show(a){
 // JAN -> ASIN (AmazonリサーチGASの窓口。KeepaのデータでJANを引く。2026-12-18)
 var J2A = 'https://script.google.com/macros/s/AKfycbzwJt3XsJ9MfFnsvL98DK91dtisNbDHW6HqQh-DCP5cVqqQXWp6SFEwr319mTOMgGHtUw/exec?jan=';
 function esc(t){ return String(t || '').replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
+// ---- 登録欄(2026-12-18): 調べた商品の JAN/ASIN/商品名/Amazon価格 を入れる。仕入値はタマが手入力 ----
+var pickList = [];
+function fillReg(jan, it){
+  it = it || {};
+  $('rJan').value = jan || '';
+  $('rAsin').value = it.asin || '';
+  if(it.title) $('rName').value = it.title;
+  $('rPrice').value = it.price ? String(it.price) : '';
+  $('regMsg').textContent = it.price ? 'Amazon価格 ¥' + Number(it.price).toLocaleString() + ' を販売額に入れました' + (it.amazon ? '（Amazon本体）' : '（新品の最安）') : 'Amazon価格が取れなかったので、販売額は手で入れてください';
+  $('regMsg').className = 'msg';
+  var d = $('regCard').querySelector('.done'); if(d) d.remove();
+}
+function asinLookup(a){
+  var me = a;
+  fetch(J2A.replace('?jan=', '?asin=') + encodeURIComponent(a)).then(function(r){ return r.json(); }).then(function(d){
+    if(cur !== me) return;
+    var it = d && d.ok && d.items && d.items[0];
+    fillReg($('rJan').value && $('rAsin').value === a ? $('rJan').value : '', it || { asin: a });
+  }).catch(function(){ if(cur === me) fillReg('', { asin: a }); });
+}
+
 function janFail(jan, why){
   $('graph').textContent = 'JANからASINが見つかりませんでした';
   setMsg('JAN ' + jan + '：' + why + '。下のリンクでASINを調べて、上の欄に入れてください。', true);
@@ -159,27 +220,30 @@ function janLookup(jan){
     if(items.length === 1){
       $('asin').value = items[0].asin;
       setMsg('JAN ' + jan + ' → ASIN ' + items[0].asin + (items[0].title ? '（' + items[0].title + '）' : ''));
+      fillReg(jan, items[0]);
       show(items[0].asin);
       return;
     }
     // 同じJANに商品が複数あるときは選んでもらう
     $('graph').textContent = '下から商品を選んでください';
+    pickList = items;
     setMsg('JAN ' + jan + ' の商品が' + items.length + '件あります。選んでください。');
     $('links').innerHTML = items.map(function(it){
       return '<a href="#" data-a="' + esc(it.asin) + '">' + esc(it.asin) + (it.title ? ' ' + esc(it.title.slice(0, 30)) : '') + '</a>';
     }).join('');
     $('links').querySelectorAll('a[data-a]').forEach(function(a){
-      a.addEventListener('click', function(e){ e.preventDefault(); var x = a.getAttribute('data-a'); $('asin').value = x; setMsg('JAN ' + jan + ' → ASIN ' + x); show(x); });
+      a.addEventListener('click', function(e){ e.preventDefault(); var x = a.getAttribute('data-a'); $('asin').value = x; setMsg('JAN ' + jan + ' → ASIN ' + x); fillReg(jan, pickList.filter(function(i){ return i.asin === x; })[0] || { asin: x }); show(x); });
     });
   }).catch(function(){ if(cur === me) janFail(jan, '通信できませんでした'); });
 }
 
-function go(raw){
+function go(raw, restoring){
   var r = classify(raw);
   if(r.asin){
     $('asin').value = r.asin;
     setMsg(r.note ? r.note + ' → ASIN ' + r.asin : 'ASIN ' + r.asin + ' のグラフ（データが無い商品は「no price history」と出ます）');
     show(r.asin);
+    if(!restoring) asinLookup(r.asin);
   } else if(r.jan){
     janLookup(r.jan);
   } else {
@@ -245,9 +309,57 @@ fr.addEventListener('load', function(){
 });
 window.addEventListener('resize', function(){ fit(); });
 
+// ---- 登録ボタン → 物販表GAS(numberingAdd)。合言葉は localStorage(最初に1回。URLの #k=合言葉 でも入る) ----
+var NUM = 'https://script.google.com/macros/s/AKfycbx70Xj1r4oyCRqCUpHYzZ4BdQgcp-gRiEMuOzdUvtuenGaIg1f_X7meaNLM5hJo0kFXMA/exec';
+var TKEY = 'amzcalc_keepa_token';
+(function(){
+  var m = location.hash.match(/[#&]k=([A-Za-z0-9]+)/);
+  if(m){ try { localStorage.setItem(TKEY, m[1]); } catch(e){} history.replaceState(null, '', location.pathname + location.search); }
+})();
+function tok(){ var t = $('rTok').value.trim(); if(t){ try { localStorage.setItem(TKEY, t); } catch(e){} return t; } try { return localStorage.getItem(TKEY) || ''; } catch(e){ return ''; } }
+function tokState(){ var has = false; try { has = !!localStorage.getItem(TKEY); } catch(e){} $('tokState').textContent = has ? '設定済み' : '未設定'; }
+tokState();
+$('rTok').addEventListener('change', function(){ tok(); this.value = ''; tokState(); loadPlaces(); });
+function post(body){
+  return fetch(NUM, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function(r){ return r.json(); });
+}
+function loadPlaces(){
+  var t = tok(); if(!t) return;
+  post({ action: 'numberingOpts', token: t }).then(function(d){
+    if(!d || !d.ok) return;
+    $('placeList').innerHTML = (d.places || []).map(function(p){ return '<option value="' + esc(p) + '">'; }).join('');
+  }).catch(function(){});
+}
+loadPlaces();
+var num = function(id){ return $(id).value.replace(/[^\d]/g, ''); };
+$('regBtn').addEventListener('click', function(){
+  var t = tok();
+  var m = $('regMsg');
+  if(!t){ m.className = 'msg err'; m.textContent = '下の「合言葉」を入れてください（最初に1回だけ）'; return; }
+  var item = {
+    jan: $('rJan').value.trim(), asin: $('rAsin').value.trim(), name: $('rName').value.trim(),
+    cost: num('rCost'), place: $('rPlace').value.trim(), qty: num('rQty') || '1', price: num('rPrice'), minPrice: num('rMin'),
+    condition: $('rCond').value, ec: $('rEc').value,
+    sites: [].slice.call($('rSites').querySelectorAll('input:checked')).map(function(c){ return c.value; })
+  };
+  if(!item.name){ m.className = 'msg err'; m.textContent = '商品名を入れてください'; return; }
+  if(!confirm('ナンバリングに登録します。\n\n' + item.name + '\n仕入値 ' + (item.cost || '未入力') + ' / 販売額 ' + (item.price || '未入力') + ' / 個数 ' + item.qty + '\n販売先 ' + (item.sites.join('・') || 'なし'))) return;
+  var b = $('regBtn'); b.disabled = true; m.className = 'msg'; m.textContent = '登録しています…';
+  var old = $('regCard').querySelector('.done'); if(old) old.remove();
+  post({ action: 'numberingAdd', token: t, item: item }).then(function(d){
+    b.disabled = false;
+    if(!d || !d.ok){ m.className = 'msg err'; m.textContent = '登録できませんでした：' + ((d && d.error) || '不明なエラー') + (d && d.id ? '（ID ' + d.id + '）' : ''); return; }
+    m.textContent = '';
+    var box = document.createElement('div'); box.className = 'done';
+    box.textContent = '登録しました：ID ' + d.id + '（' + d.row + '行目）' + (d.name ? ' ' + d.name : '');
+    $('regBtn').insertAdjacentElement('afterend', box);
+    $('rCost').value = ''; $('rMin').value = ''; $('rQty').value = '1';
+  }).catch(function(){ b.disabled = false; m.className = 'msg err'; m.textContent = '通信できませんでした。ナンバリングに入ったか確かめてから、もう一度押してください'; });
+});
+
 // restore last ASIN
 var last = null; try { last = localStorage.getItem(KEY); } catch(e){}
-if(last){ $('asin').value = last; go(last); }
+if(last){ $('asin').value = last; go(last, true); }
 })();
 </script>
 </body>
