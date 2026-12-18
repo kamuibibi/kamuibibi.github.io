@@ -33,6 +33,14 @@ h1{font-size:17px;margin:2px 2px 0;font-weight:900}
 .ranges button[aria-pressed="true"]{background:var(--ink);color:var(--card);border-color:var(--ink)}
 .links{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:13px}
 .links a{color:var(--accent);font-weight:700}
+.cands{margin-top:10px}
+.cands .ch{font-size:12px;color:var(--muted);margin:8px 2px 4px;font-weight:700}
+.cand{display:block;width:100%;text-align:left;font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:8px 10px;margin-top:6px;cursor:pointer}
+.cand[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.cand .ct{font-size:12.5px;font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cand .cn{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--ink-2);margin-top:3px}
+.cand .cn b{color:var(--ink);font-size:13.5px}
+.cand.set{opacity:.85}
 #scanBox{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px}
 #scanBox.show{display:flex}
 #scanBox video{width:100%;max-width:520px;border-radius:14px;background:#000}
@@ -112,6 +120,7 @@ iframe{width:100%;border:0;display:block;margin-top:4px;height:1600px}
 </div>
 <div class="graph" id="graph">ここにグラフが出ます</div>
 <div class="links" id="links"></div>
+<div class="cands" id="cands"></div>
 </section>
 
 <section class="card" id="regCard">
@@ -299,6 +308,57 @@ function asinLookup(a){
   }).catch(function(){ if(cur === me) fillReg('', { asin: a }); });
 }
 
+// ---- JAN候補の並べ替え(2026-12-19 もちHandoff keepa-jan-candidates) ----
+// 入数 = Keepaの入数(qty) と 商品名の「×8本」「12本セット」「24缶入」などの大きい方。ケース/まとめ買い等で数が無ければ「セット」扱い
+function candQty(it){
+  var t = String(it.title || '').normalize('NFKC'), q = Number(it.qty) || 0, m;
+  var u = '(?:本|個|缶|袋|箱|パック|P|p|食|枚|足|組|点|巻|錠|包|ケース)';
+  var re1 = new RegExp('(?:×|\\*|(?:^|[^a-zA-Z])[xX])\\s*(\\d{1,3})\\s*' + u + '?(?![\\d.]|\\s*(?:ml|mL|ML|g|kg|L|l|cm|mm|m)\\b)', 'g');
+  var re2 = new RegExp('(?:^|[^a-zA-Z\\d.])(\\d{1,3})\\s*' + u + '\\s*(?:セット|入り?|組|まとめ|パック)', 'g');
+  var re3 = new RegExp('(?:^|[^a-zA-Z\\d.])(\\d{1,3})\\s*' + u + '(?![a-zA-Z体])', 'g');   // 「Max2 本体」は数えない
+  [re1, re2, re3].forEach(function(re){ while((m = re.exec(t))){ var n = +m[1]; if(n > q && n <= 500) q = n; } });
+  var setWord = /セット|\dケース|ケース(?:販売|売り|買い)|まとめ買い|箱買い|詰め合わせ|\d+\s*種/.test(t);   // 「iPhoneケース」はセットにしない
+  return { n: q || (setWord ? 999 : 1), set: q > 1 || setWord };   // 999 = 数の分からないセット(一番下)
+}
+function sortCands(items){
+  items.forEach(function(it){ var c = candQty(it); it._n = c.n; it._set = c.set; });
+  return items.slice().sort(function(a, b){
+    if(a._set !== b._set) return a._set ? 1 : -1;            // 単品が上
+    if(a._set && a._n !== b._n) return a._n - b._n;          // セットは入数の少ない順
+    var ra = a.rank || 1e12, rb = b.rank || 1e12;            // 同じならランキングが良い順
+    if(ra !== rb) return ra - rb;
+    return (a.price || 1e12) - (b.price || 1e12);
+  });
+}
+function yen(v){ return v ? '¥' + Number(v).toLocaleString() : '—'; }
+function pickJan(jan, it, many){
+  $('asin').value = it.asin;
+  var head = many ? (it._set ? '単品が無いので入数の少ない「' + (it._n < 999 ? it._n + '個' : 'セット') + '」を表示' : '単品を自動で選びました') + '（候補' + pickList.length + '件は下）：' : '';
+  setMsg('JAN ' + jan + ' → ' + head + 'ASIN ' + it.asin + (it.title ? '（' + it.title.slice(0, 40) + '）' : ''));
+  fillReg(jan, it);
+  show(it.asin);
+}
+function renderCands(jan, sel){
+  var singles = pickList.filter(function(i){ return !i._set; }), sets = pickList.filter(function(i){ return i._set; });
+  function one(it){
+    var unit = it._set && it.price && it._n > 1 && it._n < 999 ? '<span>1個あたり ' + yen(Math.round(it.price / it._n)) + '</span>' : '';
+    return '<button type="button" class="cand' + (it._set ? ' set' : '') + '" data-a="' + esc(it.asin) + '" aria-pressed="' + (it.asin === sel) + '">' +
+      '<div class="ct">' + (it._set ? '<span class="tag">' + (it._n > 1 && it._n < 999 ? it._n + '個' : 'セット') + '</span>' : '<span class="tag">単品</span>') + esc(it.title || it.asin) + '</div>' +
+      '<div class="cn"><span>価格 <b>' + yen(it.price) + '</b>' + (it.price && !it.amazon ? '（新品最安）' : '') + '</span>' +
+      '<span>ランキング <b>' + (it.rank ? Number(it.rank).toLocaleString() + '位' : '—') + '</b></span>' + unit + '<span>' + esc(it.asin) + '</span></div></button>';
+  }
+  $('cands').innerHTML = (singles.length ? '<div class="ch">単品（' + singles.length + '）</div>' + singles.map(one).join('') : '') +
+    (sets.length ? '<div class="ch">セット売り（' + sets.length + '）</div>' + sets.map(one).join('') : '');
+  $('cands').querySelectorAll('.cand').forEach(function(b){
+    b.addEventListener('click', function(){
+      var x = b.getAttribute('data-a'), it = pickList.filter(function(i){ return i.asin === x; })[0] || { asin: x };
+      $('asin').value = x; setMsg('JAN ' + jan + ' → ASIN ' + x + (it.title ? '（' + it.title.slice(0, 40) + '）' : ''));
+      fillReg(jan, it); show(x);
+      $('cands').querySelectorAll('.cand').forEach(function(c){ c.setAttribute('aria-pressed', String(c === b)); });
+    });
+  });
+}
+
 function janFail(jan, why){
   $('graph').textContent = 'JANからASINが見つかりませんでした';
   setMsg('JAN ' + jan + '：' + why + '。下のリンクでASINを調べて、上の欄に入れてください。', true);
@@ -310,35 +370,24 @@ function janLookup(jan){
   var me = cur;
   $('graph').textContent = 'JANからASINを探しています…';
   setMsg('JAN ' + jan + ' からASINを探しています…');
-  $('links').innerHTML = '';
+  $('links').innerHTML = ''; $('cands').innerHTML = ''; pickList = [];
   fetch(J2A + encodeURIComponent(jan)).then(function(res){ return res.json(); }).then(function(d){
     if(cur !== me) return;
     if(!d || !d.ok) return janFail(jan, (d && d.error) || '変換できませんでした');
     var items = d.items || [];
     if(!items.length) return janFail(jan, 'Amazon（Keepa）にこのJANの商品がありません');
-    if(items.length === 1){
-      $('asin').value = items[0].asin;
-      setMsg('JAN ' + jan + ' → ASIN ' + items[0].asin + (items[0].title ? '（' + items[0].title + '）' : ''));
-      fillReg(jan, items[0]);
-      show(items[0].asin);
-      return;
-    }
-    // 同じJANに商品が複数あるときは選んでもらう
-    $('graph').textContent = '下から商品を選んでください';
+    // 2026-12-19 候補が複数なら 単品→セット(入数の少ない順) に並べ、先頭(本体)を自動で選んでグラフを出す
+    items = sortCands(items);
     pickList = items;
-    setMsg('JAN ' + jan + ' の商品が' + items.length + '件あります。選んでください。');
-    $('links').innerHTML = items.map(function(it){
-      return '<a href="#" data-a="' + esc(it.asin) + '">' + esc(it.asin) + (it.title ? ' ' + esc(it.title.slice(0, 30)) : '') + '</a>';
-    }).join('');
-    $('links').querySelectorAll('a[data-a]').forEach(function(a){
-      a.addEventListener('click', function(e){ e.preventDefault(); var x = a.getAttribute('data-a'); $('asin').value = x; setMsg('JAN ' + jan + ' → ASIN ' + x); fillReg(jan, pickList.filter(function(i){ return i.asin === x; })[0] || { asin: x }); show(x); });
-    });
+    pickJan(jan, items[0], items.length > 1);
+    if(items.length > 1) renderCands(jan, items[0].asin);
   }).catch(function(){ if(cur === me) janFail(jan, '通信できませんでした'); });
 }
 
 function go(raw, restoring){
   var r = classify(raw);
   if(r.asin){
+    $('cands').innerHTML = '';
     $('asin').value = r.asin;
     setMsg(r.note ? r.note + ' → ASIN ' + r.asin : 'ASIN ' + r.asin + ' のグラフ（データが無い商品は「no price history」と出ます）');
     show(r.asin);
@@ -353,7 +402,7 @@ function go(raw, restoring){
 $('showBtn').addEventListener('click', function(){ go($('asin').value); });
 $('asin').addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); go($('asin').value); this.blur(); } });
 $('clearAsin').addEventListener('click', function(){
-  $('asin').value = ''; cur = ''; setMsg(''); $('links').innerHTML = '';
+  $('asin').value = ''; cur = ''; setMsg(''); $('links').innerHTML = ''; $('cands').innerHTML = '';
   $('graph').textContent = 'ここにグラフが出ます';
   try { localStorage.removeItem(KEY); } catch(e){}
 });
