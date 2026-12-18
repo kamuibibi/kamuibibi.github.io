@@ -607,7 +607,7 @@ function edProfit(){
   var o = edItem(), pr = profitOf({ price: o.price.replace(/[^\d]/g, ''), cost: o.cost.replace(/[^\d]/g, ''), ship: o.ship.replace(/[^\d]/g, '') });
   var p = Number(o.price.replace(/[^\d]/g, '')) || 0;
   $('edProfit').innerHTML = '粗利 <b class="' + (pr == null ? '' : pr >= 0 ? 'pl' : 'mi') + '">' + (pr == null ? '−' : yen(pr)) + '</b>' +
-    (pr == null ? '（基本価格が空です）' : '　手数料 ' + yen(Math.round(p * rate() / 100)) + '（' + rate() + '%）・' + (lMode() === 'fba' ? 'FBA' : '自己発送') + ' ' + feeName() + ' ' + yen(sendFee()) + (p ? '・粗利率 ' + Math.round(pr / p * 1000) / 10 + '%' : ''));
+    (pr == null ? '（基本価格が空です）' : '　手数料 ' + yen(Math.round(p * rate() / 100)) + '（' + rate() + '%）・' + feeName() + ' ' + yen(sendFee()) + (p ? '・粗利率 ' + Math.round(pr / p * 1000) / 10 + '%' : ''));
 }
 ED.forEach(function(p){ $(p[0]).addEventListener('input', edProfit); });
 function openEd(i){
