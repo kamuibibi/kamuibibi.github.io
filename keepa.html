@@ -135,6 +135,10 @@ iframe{width:100%;border:0;display:block;margin-top:4px;height:1600px}
 <label for="rEc">EC記載</label><select id="rEc"><option>はい</option><option>いいえ</option></select>
 </div>
 <button type="button" class="btn regbtn" id="regBtn">登録（ナンバリングに1行追加）</button>
+<div id="regAsk" hidden style="margin-top:10px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line-strong)">
+<div id="regAskText" style="white-space:pre-wrap;font-size:14px"></div>
+<div class="btns" style="margin-top:8px"><button type="button" class="btn" id="regYes">この内容で登録する</button><button type="button" class="btn btn-ghost" id="regNo">やめる</button></div>
+</div>
 <p class="msg" id="regMsg"></p>
 <div class="tok">合言葉 <input id="rTok" type="password" autocomplete="off" placeholder="最初に1回だけ"> <span id="tokState"></span></div>
 </section>
@@ -427,6 +431,8 @@ function loadPlaces(){
 }
 loadPlaces();
 var num = function(id){ return $(id).value.replace(/[^\d]/g, ''); };
+// 2026-12-18 keepa-test-failed: confirm()はダイアログが閉じられると黙って止まるため、画面内の確認欄に変更。結果(ID/エラー)は必ず表示する
+var regPending = null;
 $('regBtn').addEventListener('click', function(){
   var t = tok();
   var m = $('regMsg');
@@ -438,7 +444,15 @@ $('regBtn').addEventListener('click', function(){
     sites: [].slice.call($('rSites').querySelectorAll('input:checked')).map(function(c){ return c.value; })
   };
   if(!item.name){ m.className = 'msg err'; m.textContent = '商品名を入れてください'; return; }
-  if(!confirm('ナンバリングに登録します。\n\n' + item.name + '\n仕入値 ' + (item.cost || '未入力') + ' / 販売額 ' + (item.price || '未入力') + ' / 個数 ' + item.qty + '\n販売先 ' + (item.sites.join('・') || 'なし'))) return;
+  regPending = { t: t, item: item };
+  $('regAskText').textContent = 'この内容でナンバリングに登録します。よければ下のボタンを押してください。\n\n' + item.name + '\n仕入値 ' + (item.cost || '未入力') + ' / 販売額 ' + (item.price || '未入力') + ' / 個数 ' + item.qty + '\n販売先 ' + (item.sites.join('・') || 'なし') + ' / EC記載 ' + item.ec;
+  $('regAsk').hidden = false; m.className = 'msg'; m.textContent = '';
+  $('regAsk').scrollIntoView({ block: 'nearest' });
+});
+$('regNo').addEventListener('click', function(){ regPending = null; $('regAsk').hidden = true; $('regMsg').className = 'msg'; $('regMsg').textContent = '登録をやめました（ナンバリングには書いていません）'; });
+$('regYes').addEventListener('click', function(){
+  if(!regPending) return;
+  var t = regPending.t, item = regPending.item, m = $('regMsg'); regPending = null; $('regAsk').hidden = true;
   var b = $('regBtn'); b.disabled = true; m.className = 'msg'; m.textContent = '登録しています…';
   var old = $('regCard').querySelector('.done'); if(old) old.remove();
   post({ action: 'numberingAdd', token: t, item: item }).then(function(d){
@@ -449,7 +463,7 @@ $('regBtn').addEventListener('click', function(){
     box.textContent = '登録しました：ID ' + d.id + '（' + d.row + '行目）' + (d.name ? ' ' + d.name : '');
     $('regBtn').insertAdjacentElement('afterend', box);
     $('rCost').value = ''; $('rMin').value = ''; $('rQty').value = '1';
-  }).catch(function(){ b.disabled = false; m.className = 'msg err'; m.textContent = '通信できませんでした。ナンバリングに入ったか確かめてから、もう一度押してください'; });
+  }).catch(function(e){ b.disabled = false; m.className = 'msg err'; m.textContent = '通信できませんでした（' + ((e && e.message) || e) + '）。ナンバリングに入ったか確かめてから、もう一度押してください'; });
 });
 
 // ---- 一覧(2026-12-18 keepa-app-list): 物販表GAS numberingList / numberingThumb / numberingUpdate。合言葉なしでは読まない ----
