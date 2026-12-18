@@ -159,10 +159,17 @@ iframe{width:100%;border:0;display:block;margin-top:4px;height:1600px}
 </select>
 <label><input type="checkbox" id="lHideDiscard" checked> 破棄を隠す</label>
 </div>
+<div class="lbar" style="margin-top:8px;font-size:13px;color:var(--ink-2)">
+<label for="lMode">発送</label>
+<select id="lMode"><option value="self">自己発送</option><option value="fba">FBA</option></select>
+<label for="lFee" id="lFeeLabel">発送送料</label>
+<input id="lFee" inputmode="numeric" list="lFeeList" autocomplete="off" style="max-width:110px">
+<datalist id="lFeeList"></datalist>
+</div>
 <p class="msg" id="lMsg"></p>
 <div id="lItems"></div>
 <button type="button" class="btn btn-ghost" id="more" hidden>もっと見る</button>
-<p class="lsum">粗利 = 基本価格 − 手数料（上で選んだカテゴリの率）− 仕入値 − 仕入送料（1個あたり。FBA・発送の送料は引いていません）</p>
+<p class="lsum" id="lSum"></p>
 <div class="tok">合言葉 <input id="lTok" type="password" autocomplete="off" placeholder="登録と同じ合言葉"> <span id="lTokState"></span></div>
 </section>
 </div>
@@ -450,10 +457,25 @@ var CATKEY = 'amzcalc_keepa_listcat';
 var L = { items: [], offset: 0, total: 0, q: '', loaded: false, thumbs: {}, queue: [], busy: 0, cur: null };
 function yen(v){ if(v === '' || v == null || isNaN(v)) return '−'; var n = Math.round(v); return (n < 0 ? '−¥' : '¥') + Math.abs(n).toLocaleString(); }
 function rate(){ return Number($('lCat').value) || 0; }
+// 粗利の発送方法(2026-12-18 keepa-list-answers): 自己発送=…−発送送料 / FBA=…−FBA手数料。金額は1個あたり・この端末に記憶
+var MODEKEY = 'amzcalc_keepa_listmode', FEEKEY = 'amzcalc_keepa_listfee_';
+var FEEDEF = { self: 230, fba: 468 };
+var FEEOPT = { self: [['クリックポスト',185],['ゆうパケット',230],['レターパックライト',370],['ネコポス',385],['レターパックプラス',520],['宅急便60',750]],
+  fba: [['小型・軽量',288],['標準1',468],['標準2',554],['標準3',618],['大型1',755],['大型2',1055]] };
+function lMode(){ return $('lMode').value === 'fba' ? 'fba' : 'self'; }
+function sendFee(){ return Number(String($('lFee').value).replace(/[^\d]/g, '')) || 0; }
+function feeName(){ return lMode() === 'fba' ? 'FBA手数料' : '発送送料'; }
+function lModeUi(load){
+  var m = lMode();
+  if(load){ var v = null; try { v = localStorage.getItem(FEEKEY + m); } catch(e){} $('lFee').value = v != null ? v : FEEDEF[m]; }
+  $('lFeeLabel').textContent = feeName();
+  $('lFeeList').innerHTML = FEEOPT[m].map(function(o){ return '<option value="' + o[1] + '">' + o[0] + ' ¥' + o[1] + '</option>'; }).join('');
+  $('lSum').textContent = '粗利 = 基本価格 − 手数料（上で選んだカテゴリの率）− ' + (m === 'fba' ? 'FBA手数料 − 仕入値 − 仕入送料' : '仕入値 − 仕入送料 − 発送送料') + '（すべて1個あたり。' + feeName() + 'は上の欄の金額を全商品に使います）';
+}
 function profitOf(it){
   if(it.price === '' || it.price == null) return null;
   var p = Number(it.price) || 0;
-  return p - Math.round(p * rate() / 100) - (Number(it.cost) || 0) - (Number(it.ship) || 0);
+  return p - Math.round(p * rate() / 100) - (Number(it.cost) || 0) - (Number(it.ship) || 0) - sendFee();
 }
 function hasTok(){ try { return !!localStorage.getItem(TKEY); } catch(e){ return false; } }
 function lTokState(){ $('lTokState').textContent = hasTok() ? '設定済み' : '未設定'; }
@@ -462,6 +484,9 @@ function lTokState(){ $('lTokState').textContent = hasTok() ? '設定済み' : '
 })();
 $('lCat').addEventListener('change', function(){ try { localStorage.setItem(CATKEY, this.options[this.selectedIndex].text); } catch(e){} renderList(); });
 $('lHideDiscard').addEventListener('change', renderList);
+(function(){ try { if(localStorage.getItem(MODEKEY) === 'fba') $('lMode').value = 'fba'; } catch(e){} lModeUi(true); })();
+$('lMode').addEventListener('change', function(){ try { localStorage.setItem(MODEKEY, lMode()); } catch(e){} lModeUi(true); renderList(); });
+$('lFee').addEventListener('input', function(){ try { localStorage.setItem(FEEKEY + lMode(), String(this.value).replace(/[^\d]/g, '')); } catch(e){} renderList(); });
 $('lTok').addEventListener('change', function(){ var t = this.value.trim(); if(t){ try { localStorage.setItem(TKEY, t); } catch(e){} } this.value = ''; lTokState(); tokState(); loadList(true); });
 function setView(v){
   document.querySelectorAll('#vtabs button').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-v') === v ? 'true' : 'false'); });
@@ -582,7 +607,7 @@ function edProfit(){
   var o = edItem(), pr = profitOf({ price: o.price.replace(/[^\d]/g, ''), cost: o.cost.replace(/[^\d]/g, ''), ship: o.ship.replace(/[^\d]/g, '') });
   var p = Number(o.price.replace(/[^\d]/g, '')) || 0;
   $('edProfit').innerHTML = '粗利 <b class="' + (pr == null ? '' : pr >= 0 ? 'pl' : 'mi') + '">' + (pr == null ? '−' : yen(pr)) + '</b>' +
-    (pr == null ? '（基本価格が空です）' : '　手数料 ' + yen(Math.round(p * rate() / 100)) + '（' + rate() + '%）' + (p ? '・粗利率 ' + Math.round(pr / p * 1000) / 10 + '%' : ''));
+    (pr == null ? '（基本価格が空です）' : '　手数料 ' + yen(Math.round(p * rate() / 100)) + '（' + rate() + '%）・' + (lMode() === 'fba' ? 'FBA' : '自己発送') + ' ' + feeName() + ' ' + yen(sendFee()) + (p ? '・粗利率 ' + Math.round(pr / p * 1000) / 10 + '%' : ''));
 }
 ED.forEach(function(p){ $(p[0]).addEventListener('input', edProfit); });
 function openEd(i){
