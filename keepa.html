@@ -53,6 +53,35 @@ h1{font-size:17px;margin:2px 2px 0;font-weight:900}
 .tok{margin-top:10px;font-size:12px;color:var(--muted)}
 .tok input{font-size:14px;padding:6px 8px;border:1.5px solid var(--line-strong);border-radius:8px;background:var(--input-bg);color:var(--ink);width:12em}
 iframe{width:100%;border:0;display:block;margin-top:4px;height:1600px}
+/* 一覧 2026-12-18 */
+.vtabs{display:flex;gap:6px;margin-top:10px}
+.vtabs button{flex:1;border:1.5px solid var(--line-strong);background:var(--card);color:var(--ink-2);font:inherit;font-size:14px;font-weight:800;padding:9px 4px;border-radius:999px;cursor:pointer}
+.vtabs button[aria-pressed="true"]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.lbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lbar input,.lbar select{font:inherit;font-size:15px;padding:8px 10px;border:1.5px solid var(--line-strong);border-radius:10px;background:var(--input-bg);color:var(--ink);min-width:0}
+.lbar input{flex:1}
+.lsum{font-size:12px;color:var(--muted);margin:8px 2px 0}
+.li{display:flex;gap:10px;padding:10px 2px;border-top:1px solid var(--line);cursor:pointer;align-items:flex-start}
+.li:first-child{border-top:0}
+.li .ph{width:64px;height:64px;flex:none;border-radius:10px;background:var(--line);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--muted)}
+.li .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.li .bd{flex:1;min-width:0}
+.li .nm{font-weight:800;font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.li .mt{font-size:11.5px;color:var(--muted);margin-top:2px}
+.li .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 8px;font-size:12px;margin-top:4px;color:var(--ink-2)}
+.li .nums b{color:var(--ink);font-size:13px}
+.pl{color:#1a7f37}.mi{color:var(--red)}
+.tag{display:inline-block;font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:999px;background:var(--accent-soft);color:var(--ink-2);margin-right:4px}
+.tag.off{background:var(--line);color:var(--muted)}
+#more{width:100%;margin-top:10px}
+#edBox{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;display:none;align-items:flex-end;justify-content:center}
+#edBox.show{display:flex}
+#edBox .sheet{background:var(--card);width:100%;max-width:680px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+#edBox .top{display:flex;gap:10px;align-items:center}
+#edBox .top .ph{width:72px;height:72px;flex:none;border-radius:10px;background:var(--line);overflow:hidden}
+#edBox .top .ph img{width:100%;height:100%;object-fit:cover}
+#edProfit{margin:10px 0;padding:8px 12px;border-radius:12px;background:var(--accent-soft);font-size:13px}
+#edProfit b{font-size:17px}
 </style>
 <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
 </head>
@@ -61,6 +90,9 @@ iframe{width:100%;border:0;display:block;margin-top:4px;height:1600px}
 <h1>Keepaグラフ計算機 <span style="font-size:12px;color:var(--muted);font-weight:700">試作</span></h1>
 <p class="sub">ASINかJANを入れるか、バーコードを読むとKeepaのグラフが出ます。下はいつもの計算機です（<a href="./" style="color:inherit">通常の計算機</a>とは入力が別に記憶されます）。</p>
 
+<div class="vtabs" id="vtabs"><button type="button" data-v="main" aria-pressed="true">調べる・登録</button><button type="button" data-v="list" aria-pressed="false">一覧</button></div>
+
+<div id="mainView">
 <section class="card">
 <div class="row">
 <input id="asin" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ASIN または JAN" maxlength="20">
@@ -108,7 +140,63 @@ iframe{width:100%;border:0;display:block;margin-top:4px;height:1600px}
 </section>
 
 <iframe id="calc" src="./?embed=1" title="Amazon計算機"></iframe>
+</div>
+
+<div id="listView" hidden>
+<section class="card">
+<h2>登録商品の一覧（ナンバリング・新しい順）</h2>
+<div class="lbar">
+<input id="lQ" type="search" placeholder="商品名・ID・JAN・ASIN・仕入場所で探す" autocomplete="off">
+<button type="button" class="btn" id="lFind">探す</button>
+</div>
+<div class="lbar" style="margin-top:8px;font-size:13px;color:var(--ink-2)">
+<label for="lCat">粗利の手数料</label>
+<select id="lCat">
+<option value="10">アクセサリー・ジュエリー 10%</option><option value="10">時計 10%</option><option value="12">バッグ・ブランド小物 12%</option><option value="12">衣料品・シューズ 12%</option>
+<option value="10" selected>おもちゃ・ホビー（カード含む） 10%</option><option value="10">ビューティー 10%</option><option value="8">ヘルス＆パーソナルケア 8%</option><option value="8">エレクトロニクス・家電 8%</option>
+<option value="8">パソコン・周辺機器 8%</option><option value="15">ホーム＆キッチン 15%</option><option value="15">本・コミック 15%</option><option value="15">ミュージック・DVD・ゲーム 15%</option>
+<option value="10">スポーツ＆アウトドア 10%</option><option value="15">ペット用品 15%</option><option value="8">ベビー用品 8%</option><option value="8">食品・飲料 8%</option><option value="15">その他 15%</option>
+</select>
+<label><input type="checkbox" id="lHideDiscard" checked> 破棄を隠す</label>
+</div>
+<p class="msg" id="lMsg"></p>
+<div id="lItems"></div>
+<button type="button" class="btn btn-ghost" id="more" hidden>もっと見る</button>
+<p class="lsum">粗利 = 基本価格 − 手数料（上で選んだカテゴリの率）− 仕入値 − 仕入送料（1個あたり。FBA・発送の送料は引いていません）</p>
+<div class="tok">合言葉 <input id="lTok" type="password" autocomplete="off" placeholder="登録と同じ合言葉"> <span id="lTokState"></span></div>
+</section>
+</div>
 </main>
+
+<div id="edBox">
+<div class="sheet">
+<div class="top"><div class="ph" id="edPh"></div><div style="min-width:0"><div style="font-weight:900" id="edId"></div><div class="links" id="edLinks" style="margin-top:4px"></div></div></div>
+<div id="edProfit"></div>
+<div class="f">
+<label for="eName">商品名</label><input id="eName" autocomplete="off">
+<label for="ePrice">基本価格</label><input id="ePrice" inputmode="numeric">
+<label for="eCost">仕入値</label><input id="eCost" inputmode="numeric">
+<label for="eShip">仕入送料</label><input id="eShip" inputmode="numeric">
+<label for="eQty">個数</label><input id="eQty" inputmode="numeric">
+<label for="eMin">下限</label><input id="eMin" inputmode="numeric">
+<label for="ePlace">仕入場所</label><input id="ePlace" list="placeList" autocomplete="off">
+<label for="eCond">状態</label><select id="eCond">
+<option>新品、未使用</option><option>未使用に近い</option><option>目立った傷や汚れなし</option><option>やや傷や汚れあり</option><option>傷や汚れあり</option><option>全体的に状態が悪い</option>
+</select>
+<label>販売先</label><div class="sites" id="eSites">
+<label><input type="checkbox" value="Amazon">Amazon</label><label><input type="checkbox" value="メルカリ">メルカリ</label><label><input type="checkbox" value="ラクマ">ラクマ</label><label><input type="checkbox" value="BASE">BASE</label><label><input type="checkbox" value="Yahoo!フリマ">Yahoo!フリマ</label><label><input type="checkbox" value="スニダン">スニダン</label>
+</div>
+<label for="eEc">EC記載</label><select id="eEc"><option>はい</option><option>いいえ</option></select>
+<label for="eJan">JAN</label><input id="eJan" inputmode="numeric" autocomplete="off">
+<label for="eAsin">ASIN</label><input id="eAsin" autocomplete="off" autocapitalize="characters" spellcheck="false">
+<label for="eMemo">メモ</label><input id="eMemo" autocomplete="off">
+<label for="eDiscard">破棄</label><div><input type="checkbox" id="eDiscard" style="width:20px;height:20px"></div>
+</div>
+<p class="msg" id="eMsg"></p>
+<div class="btns"><button type="button" class="btn btn-ghost" id="eClose">閉じる</button><button type="button" class="btn regbtn" id="eSave" style="margin-top:0">ナンバリングに保存</button></div>
+<p class="lsum">保存するとナンバリングの行が書き換わります。すでにAmazon等に出品済みの商品は、出品先の価格・在庫は変わりません。</p>
+</div>
+</div>
 
 <div id="scanBox">
 <video id="video" playsinline muted></video>
@@ -355,6 +443,199 @@ $('regBtn').addEventListener('click', function(){
     $('regBtn').insertAdjacentElement('afterend', box);
     $('rCost').value = ''; $('rMin').value = ''; $('rQty').value = '1';
   }).catch(function(){ b.disabled = false; m.className = 'msg err'; m.textContent = '通信できませんでした。ナンバリングに入ったか確かめてから、もう一度押してください'; });
+});
+
+// ---- 一覧(2026-12-18 keepa-app-list): 物販表GAS numberingList / numberingThumb / numberingUpdate。合言葉なしでは読まない ----
+var CATKEY = 'amzcalc_keepa_listcat';
+var L = { items: [], offset: 0, total: 0, q: '', loaded: false, thumbs: {}, queue: [], busy: 0, cur: null };
+function yen(v){ if(v === '' || v == null || isNaN(v)) return '−'; var n = Math.round(v); return (n < 0 ? '−¥' : '¥') + Math.abs(n).toLocaleString(); }
+function rate(){ return Number($('lCat').value) || 0; }
+function profitOf(it){
+  if(it.price === '' || it.price == null) return null;
+  var p = Number(it.price) || 0;
+  return p - Math.round(p * rate() / 100) - (Number(it.cost) || 0) - (Number(it.ship) || 0);
+}
+function hasTok(){ try { return !!localStorage.getItem(TKEY); } catch(e){ return false; } }
+function lTokState(){ $('lTokState').textContent = hasTok() ? '設定済み' : '未設定'; }
+(function(){
+  try { var c = localStorage.getItem(CATKEY); if(c){ [].forEach.call($('lCat').options, function(o){ if(o.text === c) o.selected = true; }); } } catch(e){}
+})();
+$('lCat').addEventListener('change', function(){ try { localStorage.setItem(CATKEY, this.options[this.selectedIndex].text); } catch(e){} renderList(); });
+$('lHideDiscard').addEventListener('change', renderList);
+$('lTok').addEventListener('change', function(){ var t = this.value.trim(); if(t){ try { localStorage.setItem(TKEY, t); } catch(e){} } this.value = ''; lTokState(); tokState(); loadList(true); });
+function setView(v){
+  document.querySelectorAll('#vtabs button').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-v') === v ? 'true' : 'false'); });
+  $('mainView').hidden = v !== 'main';
+  $('listView').hidden = v !== 'list';
+  if(v === 'list'){ lTokState(); if(!L.loaded) loadList(true); }
+  if(v === 'main') setTimeout(fit, 60);
+}
+document.querySelectorAll('#vtabs button').forEach(function(b){ b.addEventListener('click', function(){ setView(b.getAttribute('data-v')); }); });
+function lMsg(t, err){ var m = $('lMsg'); m.className = 'msg' + (err ? ' err' : ''); m.textContent = t; }
+function loadList(reset){
+  var t = tok();
+  if(!t){ $('lItems').innerHTML = ''; $('more').hidden = true; lMsg('一覧を見るには、下の「合言葉」を入れてください（登録と同じ合言葉）', true); return; }
+  if(reset){ L.items = []; L.offset = 0; L.q = $('lQ').value.trim(); $('lItems').innerHTML = ''; }
+  lMsg('読み込んでいます…');
+  post({ action: 'numberingList', token: t, offset: L.offset, limit: 50, q: L.q }).then(function(d){
+    if(!d || !d.ok){ lMsg('読めませんでした：' + ((d && d.error) || '不明なエラー'), true); return; }
+    L.loaded = true;
+    L.items = L.items.concat(d.items || []);
+    L.offset = L.items.length; L.total = d.total || 0;
+    lMsg(L.total ? '全' + L.total + '件（' + L.items.length + '件表示）' + (L.q ? '・「' + L.q + '」で絞り込み' : '') : '登録がありません');
+    renderList();
+  }).catch(function(){ lMsg('通信できませんでした', true); });
+}
+$('lFind').addEventListener('click', function(){ loadList(true); });
+$('lQ').addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); this.blur(); loadList(true); } });
+$('more').addEventListener('click', function(){ loadList(false); });
+function siteTags(it){
+  var s = (it.sites || []).map(function(x){ return '<span class="tag">' + esc(x) + '</span>'; }).join('');
+  if(/いいえ/.test(it.ec)) s += '<span class="tag off">EC記載いいえ</span>';
+  if(it.discard) s += '<span class="tag off">破棄</span>';
+  return s;
+}
+function renderList(){
+  var hide = $('lHideDiscard').checked;
+  var box = $('lItems'); box.innerHTML = '';
+  L.items.forEach(function(it, i){
+    if(hide && it.discard) return;
+    var pr = profitOf(it);
+    var d = document.createElement('div'); d.className = 'li';
+    d.innerHTML = '<div class="ph" data-i="' + i + '">画像なし</div><div class="bd"><div class="nm">' + esc(it.name) + '</div>' +
+      '<div class="mt">' + esc(it.id) + ' ・ ' + esc(it.condition || '状態未入力') + (it.place ? ' ・ ' + esc(it.place) : '') + '</div>' +
+      '<div class="nums"><span>基本価格<br><b>' + yen(it.price) + '</b></span><span>仕入値' + (Number(it.ship) ? '+送料' : '') + '<br><b>' + yen((Number(it.cost) || 0) + (Number(it.ship) || 0)) + '</b></span>' +
+      '<span>粗利<br><b class="' + (pr == null ? '' : pr >= 0 ? 'pl' : 'mi') + '">' + (pr == null ? '−' : yen(pr)) + '</b></span>' +
+      '<span>個数 <b>' + (it.qty === '' ? '−' : it.qty) + '</b></span><span style="grid-column:span 2">' + siteTags(it) + '</span></div></div>';
+    d.addEventListener('click', function(){ openEd(i); });
+    box.appendChild(d);
+    thumb(it, d.querySelector('.ph'));
+  });
+  $('more').hidden = L.items.length >= L.total;
+}
+// 画像: ナンバリングの写真(Driveのサムネイル) → 無ければASINのAmazon画像 → 無ければ「画像なし」
+function amzImg(asin){ return 'https://images-na.ssl-images-amazon.com/images/P/' + encodeURIComponent(asin) + '.09.THUMBZZZ.jpg'; }
+function putImg(el, src, fallback){
+  var img = new Image();
+  img.onload = function(){ if(img.naturalWidth < 10){ if(fallback) fallback(); return; } el.innerHTML = ''; el.appendChild(img); };
+  img.onerror = function(){ if(fallback) fallback(); };
+  img.alt = ''; img.src = src;
+}
+// Driveのサムネイルは1枚100KB超えなので、160pxに縮めてこのiPhoneに覚えておく(次からは通信なし)
+var TPRE = 'amzcalc_keepa_thumb:';
+function thumbGet(path){ if(L.thumbs[path]) return L.thumbs[path]; try { var v = localStorage.getItem(TPRE + path); if(v){ L.thumbs[path] = v; return v; } } catch(e){} return ''; }
+function shrink(src, cb){
+  var img = new Image();
+  img.onload = function(){
+    try {
+      var k = Math.min(1, 160 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      cb(c.toDataURL('image/jpeg', 0.75));
+    } catch(e){ cb(src); }
+  };
+  img.onerror = function(){ cb(''); };
+  img.src = src;
+}
+function thumbPut(path, small){
+  L.thumbs[path] = small;
+  try { localStorage.setItem(TPRE + path, small); } catch(e){
+    try { Object.keys(localStorage).filter(function(k){ return k.indexOf(TPRE) === 0; }).slice(0, 40).forEach(function(k){ localStorage.removeItem(k); }); localStorage.setItem(TPRE + path, small); } catch(e2){}
+  }
+}
+var io = window.IntersectionObserver ? new IntersectionObserver(function(es){
+  es.forEach(function(e){ if(e.isIntersecting){ io.unobserve(e.target); var j = e.target._job; if(j){ e.target._job = null; L.queue.push(j); pump(); } } });
+}, { rootMargin: '300px' }) : null;
+function thumb(it, el){
+  var asinFb = function(){ if(/^[A-Z0-9]{10}$/i.test(it.asin || '')) putImg(el, amzImg(it.asin)); };
+  if(!it.photo){ asinFb(); return; }
+  var have = thumbGet(it.photo);
+  if(have){ putImg(el, have, asinFb); return; }
+  var job = { it: it, el: el, fb: asinFb };
+  if(io){ el._job = job; io.observe(el); } else { L.queue.push(job); pump(); }
+}
+function pump(){
+  while(L.busy < 3 && L.queue.length){
+    var job = L.queue.shift(); L.busy++;
+    (function(job){
+      var done = function(){ L.busy--; pump(); };
+      var have = thumbGet(job.it.photo);
+      if(have){ putImg(job.el, have, job.fb); done(); return; }
+      post({ action: 'numberingThumb', token: tok(), path: job.it.photo }).then(function(d){
+        if(d && d.ok && d.src){
+          shrink(d.src, function(small){ if(small){ thumbPut(job.it.photo, small); putImg(job.el, small, job.fb); } else job.fb(); done(); });
+        } else { job.fb(); done(); }
+      }).catch(function(){ job.fb(); done(); });
+    })(job);
+  }
+}
+// 詳細・編集
+var ED = [['eName','name'],['ePrice','price'],['eCost','cost'],['eShip','ship'],['eQty','qty'],['eMin','minPrice'],['ePlace','place'],['eCond','condition'],['eEc','ec'],['eJan','jan'],['eAsin','asin'],['eMemo','memo']];
+function edItem(){
+  var o = {};
+  ED.forEach(function(p){ o[p[1]] = $(p[0]).value.trim(); });
+  o.discard = $('eDiscard').checked;
+  o.sites = [].slice.call($('eSites').querySelectorAll('input:checked')).map(function(c){ return c.value; });
+  return o;
+}
+function edProfit(){
+  var o = edItem(), pr = profitOf({ price: o.price.replace(/[^\d]/g, ''), cost: o.cost.replace(/[^\d]/g, ''), ship: o.ship.replace(/[^\d]/g, '') });
+  var p = Number(o.price.replace(/[^\d]/g, '')) || 0;
+  $('edProfit').innerHTML = '粗利 <b class="' + (pr == null ? '' : pr >= 0 ? 'pl' : 'mi') + '">' + (pr == null ? '−' : yen(pr)) + '</b>' +
+    (pr == null ? '（基本価格が空です）' : '　手数料 ' + yen(Math.round(p * rate() / 100)) + '（' + rate() + '%）' + (p ? '・粗利率 ' + Math.round(pr / p * 1000) / 10 + '%' : ''));
+}
+ED.forEach(function(p){ $(p[0]).addEventListener('input', edProfit); });
+function openEd(i){
+  var it = L.items[i]; L.cur = i;
+  $('edId').textContent = it.id + (it.created ? '（' + it.created + ' 登録）' : '');
+  ED.forEach(function(p){
+    var v = it[p[1]] == null ? '' : String(it[p[1]]);
+    var el = $(p[0]);
+    if(el.tagName === 'SELECT'){
+      if(p[1] === 'ec') v = /いいえ/.test(v) ? 'いいえ' : 'はい';
+      if(v && ![].some.call(el.options, function(o){ return o.value === v; })){ var op = document.createElement('option'); op.textContent = v; el.appendChild(op); }
+    }
+    el.value = v;
+  });
+  $('eDiscard').checked = !!it.discard;
+  $('eSites').querySelectorAll('input').forEach(function(c){ c.checked = (it.sites || []).indexOf(c.value) >= 0; });
+  var ph = $('edPh'); ph.innerHTML = '';
+  var src = it.photo && thumbGet(it.photo);
+  if(src) putImg(ph, src); else if(/^[A-Z0-9]{10}$/i.test(it.asin || '')) putImg(ph, amzImg(it.asin));
+  var a = (it.asin || '').trim();
+  $('edLinks').innerHTML = a ? '<a href="https://www.amazon.co.jp/dp/' + esc(a) + '" target="_blank" rel="noopener">Amazon</a><a href="https://keepa.com/#!product/5-' + esc(a) + '" target="_blank" rel="noopener">Keepa</a><a href="#" id="edGraph">グラフ</a>' : '';
+  var g = $('edGraph'); if(g) g.addEventListener('click', function(e){ e.preventDefault(); closeEd(); setView('main'); go(a); });
+  $('eMsg').textContent = ''; $('eMsg').className = 'msg';
+  edProfit();
+  $('edBox').classList.add('show');
+}
+function closeEd(){ $('edBox').classList.remove('show'); }
+$('eClose').addEventListener('click', closeEd);
+$('edBox').addEventListener('click', function(e){ if(e.target === this) closeEd(); });
+$('eSave').addEventListener('click', function(){
+  var it = L.items[L.cur]; if(!it) return;
+  var o = edItem(), ch = {}, m = $('eMsg');
+  var digits = function(v){ return String(v == null ? '' : v).replace(/[^\d]/g, ''); };
+  ED.forEach(function(p){
+    var k = p[1], a = o[k], b = it[k] == null ? '' : String(it[k]);
+    if(['price','cost','ship','qty','minPrice'].indexOf(k) >= 0){ if(digits(a) !== digits(b)) ch[k] = digits(a); }
+    else if(k === 'ec'){ if(a !== (/いいえ/.test(b) ? 'いいえ' : 'はい')) ch[k] = a; }
+    else if(a !== b.trim()) ch[k] = a;
+  });
+  if(o.discard !== !!it.discard) ch.discard = o.discard;
+  if(o.sites.slice().sort().join('|') !== (it.sites || []).slice().sort().join('|')) ch.sites = o.sites;
+  var keys = Object.keys(ch);
+  if(!keys.length){ m.className = 'msg'; m.textContent = '変更はありません'; return; }
+  if('name' in ch && !ch.name){ m.className = 'msg err'; m.textContent = '商品名が空です'; return; }
+  var t = tok(); if(!t){ m.className = 'msg err'; m.textContent = '合言葉が未設定です'; return; }
+  var b = $('eSave'); b.disabled = true; m.className = 'msg'; m.textContent = '保存しています…';
+  post({ action: 'numberingUpdate', token: t, row: it.row, id: it.id, item: ch }).then(function(d){
+    b.disabled = false;
+    if(!d || !d.ok){ m.className = 'msg err'; m.textContent = '保存できませんでした：' + ((d && d.error) || '不明なエラー'); return; }
+    keys.forEach(function(k){ it[k] = ch[k]; });
+    m.textContent = d.changed && d.changed.length ? '保存しました（' + d.changed.join('・') + '）' : '保存しました（変更なし）';
+    renderList(); edProfit();
+  }).catch(function(){ b.disabled = false; m.className = 'msg err'; m.textContent = '通信できませんでした。一覧を読み直して確かめてください'; });
 });
 
 // restore last ASIN
