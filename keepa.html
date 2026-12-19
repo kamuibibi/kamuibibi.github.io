@@ -96,9 +96,9 @@ iframe{width:100%;border:0;display:block;margin-top:4px;height:1600px}
 <body>
 <main class="wrap">
 <h1>Keepaグラフ計算機 <span style="font-size:12px;color:var(--muted);font-weight:700">試作</span></h1>
-<p class="sub">ASINかJANを入れるか、バーコードを読むとKeepaのグラフが出ます。下はいつもの計算機です（<a href="./" style="color:inherit">通常の計算機</a>とは入力が別に記憶されます）。</p>
+<p class="sub">ASINかJANを入れるか、バーコードを読むとKeepaのグラフが出ます。「計算機」タブはいつもの計算機です（<a href="./" style="color:inherit">通常の計算機</a>とは入力が別に記憶されます）。</p>
 
-<div class="vtabs" id="vtabs"><button type="button" data-v="main" aria-pressed="true">調べる・登録</button><button type="button" data-v="list" aria-pressed="false">一覧</button></div>
+<div class="vtabs" id="vtabs"><button type="button" data-v="main" aria-pressed="true">読み込み</button><button type="button" data-v="calc" aria-pressed="false">計算機</button><button type="button" data-v="list" aria-pressed="false">一覧</button></div>
 
 <div id="mainView">
 <section class="card">
@@ -152,6 +152,9 @@ iframe{width:100%;border:0;display:block;margin-top:4px;height:1600px}
 <div class="tok">合言葉 <input id="rTok" type="password" autocomplete="off" placeholder="最初に1回だけ"> <span id="tokState"></span></div>
 </section>
 
+</div>
+
+<div id="calcView" hidden>
 <iframe id="calc" src="./?embed=1" title="Amazon計算機"></iframe>
 </div>
 
@@ -554,9 +557,11 @@ $('lTok').addEventListener('change', function(){ var t = this.value.trim(); if(t
 function setView(v){
   document.querySelectorAll('#vtabs button').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-v') === v ? 'true' : 'false'); });
   $('mainView').hidden = v !== 'main';
+  $('calcView').hidden = v !== 'calc';
   $('listView').hidden = v !== 'list';
   if(v === 'list'){ lTokState(); if(!L.loaded) loadList(true); }
-  if(v === 'main') setTimeout(fit, 60);
+  if(v === 'calc') setTimeout(fit, 60);
+  window.scrollTo(0, 0);
 }
 document.querySelectorAll('#vtabs button').forEach(function(b){ b.addEventListener('click', function(){ setView(b.getAttribute('data-v')); }); });
 function lMsg(t, err){ var m = $('lMsg'); m.className = 'msg' + (err ? ' err' : ''); m.textContent = t; }
