@@ -92,6 +92,7 @@ iframe{width:100%;border:0;display:block;margin-top:4px;height:1600px}
 #edProfit b{font-size:17px}
 </style>
 <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.9/dist/iife/reader/index.js"></script>
 </head>
 <body>
 <main class="wrap">
@@ -223,7 +224,7 @@ iframe{width:100%;border:0;display:block;margin-top:4px;height:1600px}
 
 <div id="scanBox">
 <video id="video" playsinline muted></video>
-<p id="scanMsg">バーコードを枠に入れてください</p>
+<p id="scanMsg">バーコードを画面のどこかに映してください（向きは自由）</p>
 <button type="button" class="btn btn-ghost" id="scanStop" style="color:#fff;border-color:#fff">やめる</button>
 </div>
 
@@ -417,32 +418,87 @@ document.querySelectorAll('#ranges button').forEach(function(b){
   });
 });
 
-// ---- barcode scan (ZXing; works on iPhone Safari too) ----
-var reader = null;
+// ---- barcode scan (iPhone Safari too) ----
+// 2026-12-22 どの角度・大きさでも読めるように: 画像を少しずつ回し、全体と中央の拡大を順番に zxing-wasm で読む。
+// 部品を読み込めないときだけ、前の方式(ZXing、横向きのみ)を使う
+var reader = null, scanStream = null, scanOn = 0;
+var SCAN_FORMATS = ['EAN13', 'EAN8', 'UPCA', 'UPCE', 'Code128', 'QRCode'];
+// tryRotate が90度回転も見るので、0〜67.5度の4通りで全方向になる。zoom: 1=全体 / 0.5=中央を拡大(小さいバーコード用)。max=読むときの長辺(px)
+var SCAN_STEPS = [];
+[[1, 1280], [0.5, 960], [0.75, 1180], [1, 820]].forEach(function(z){ [0, 45, 22.5, 67.5].forEach(function(d){ SCAN_STEPS.push({ deg: d, zoom: z[0], max: z[1] }); }); });
+var scanCv = document.createElement('canvas');
+if(window.ZXingWASM) ZXingWASM.prepareZXingModule({ overrides: { locateFile: function(p, pre){ return /\.wasm$/.test(p) ? 'https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.9/dist/reader/' + p : pre + p; } } });
+function scanPass(src, sw, sh, step){
+  var cw = sw * step.zoom, ch = sh * step.zoom, k = Math.min(1, step.max / Math.max(cw, ch));
+  var w = cw * k, h = ch * k, a = step.deg * Math.PI / 180, c = Math.cos(a), n = Math.sin(a);
+  scanCv.width = Math.ceil(w * c + h * n); scanCv.height = Math.ceil(w * n + h * c);
+  var g = scanCv.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = '#fff'; g.fillRect(0, 0, scanCv.width, scanCv.height);
+  g.translate(scanCv.width / 2, scanCv.height / 2); g.rotate(a);
+  g.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, -w / 2, -h / 2, w, h);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  return ZXingWASM.readBarcodes(g.getImageData(0, 0, scanCv.width, scanCv.height), { formats: SCAN_FORMATS, tryHarder: true, tryRotate: true, tryInvert: false, tryDownscale: true, maxNumberOfSymbols: 1 })
+    .then(function(rs){ return rs && rs[0] && rs[0].isValid !== false ? rs[0].text : ''; });
+}
 function stopScan(){
+  scanOn++;
   try { if(reader) reader.reset(); } catch(e){}
+  reader = null;
+  if(scanStream) scanStream.getTracks().forEach(function(t){ t.stop(); });
+  scanStream = null; $('video').srcObject = null;
   $('scanBox').classList.remove('show');
 }
-$('scanStop').addEventListener('click', stopScan);
-$('scanBtn').addEventListener('click', function(){
-  if(!window.ZXing){ setMsg('読み取り部品を読み込めませんでした。通信を確認してください', true); return; }
-  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ setMsg('このブラウザではカメラが使えません', true); return; }
+function scanHit(t){ if(navigator.vibrate) navigator.vibrate(80); stopScan(); go(t); }
+function scanFail(e){
+  stopScan();
+  setMsg('カメラを使えませんでした（' + (e && e.name || e) + '）。Safariの設定でカメラを許可してください', true);
+}
+function scanOld(){
+  if(!window.ZXing){ stopScan(); setMsg('読み取り部品を読み込めませんでした。通信を確認してください', true); return; }
+  if(scanStream) scanStream.getTracks().forEach(function(t){ t.stop(); });
+  scanStream = null;
   var hints = new Map();
   hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.EAN_8, ZXing.BarcodeFormat.UPC_A, ZXing.BarcodeFormat.UPC_E, ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.QR_CODE]);
   reader = new ZXing.BrowserMultiFormatReader(hints);
-  $('scanMsg').textContent = 'バーコードを枠に入れてください';
+  $('scanMsg').textContent = 'バーコードを横向きにして映してください';
+  reader.decodeFromConstraints({ video: { facingMode: { ideal: 'environment' } } }, 'video', function(res){ if(res) scanHit(res.getText()); }).catch(scanFail);
+}
+$('scanStop').addEventListener('click', stopScan);
+$('scanBtn').addEventListener('click', function(){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ setMsg('このブラウザではカメラが使えません', true); return; }
+  var my = ++scanOn, v = $('video');
+  $('scanMsg').textContent = 'バーコードを画面のどこかに映してください（向きは自由）';
   $('scanBox').classList.add('show');
-  reader.decodeFromConstraints({ video: { facingMode: { ideal: 'environment' } } }, 'video', function(res){
-    if(res){
-      var t = res.getText();
-      if(navigator.vibrate) navigator.vibrate(80);
-      stopScan();
-      go(t);
+  if(!window.ZXingWASM){ scanOld(); return; }
+  navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } }).then(function(st){
+    if(my !== scanOn){ st.getTracks().forEach(function(t){ t.stop(); }); return; }
+    scanStream = st; v.srcObject = st;
+    try { st.getVideoTracks()[0].applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function(){}); } catch(e){}
+    var i = 0, seen = {}, errs = 0;
+    function next(ms){ setTimeout(tick, ms); }
+    function tick(){
+      if(my !== scanOn) return;
+      if(!v.videoWidth || v.readyState < 2){ next(80); return; }
+      var p;
+      try { p = scanPass(v, v.videoWidth, v.videoHeight, SCAN_STEPS[i % SCAN_STEPS.length]); } catch(e){ p = Promise.reject(e); }
+      p.then(function(t){
+        if(my !== scanOn) return;
+        errs = 0;
+        // 読み違いを防ぐため、違う角度・拡大率で同じ番号が2回読めたら決定(直近1.5周のうち)
+        if(t){
+          if(seen[t] !== undefined && i - seen[t] < SCAN_STEPS.length * 1.5 && (i - seen[t]) % SCAN_STEPS.length !== 0){ scanHit(t); return; }
+          seen[t] = i;
+        }
+        i++;
+        next(10);
+      }).catch(function(){
+        if(my !== scanOn) return;
+        if(++errs >= 3){ scanOld(); return; }
+        next(200);
+      });
     }
-  }).catch(function(e){
-    stopScan();
-    setMsg('カメラを使えませんでした（' + (e && e.name || e) + '）。Safariの設定でカメラを許可してください', true);
-  });
+    return v.play().catch(function(){}).then(tick);
+  }).catch(function(e){ if(my === scanOn) scanFail(e); });
 });
 
 // make the calculator iframe as tall as its content
